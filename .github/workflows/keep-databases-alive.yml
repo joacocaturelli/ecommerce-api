@@ -57,7 +57,7 @@ jobs:
       - name: Install production dependencies
         run: npm ci --omit=dev
 
-      - name: Connect to MongoDB Atlas and ping
+      - name: Connect to MongoDB Atlas and check database
         env:
           MONGO_URI: ${{ secrets.MONGO_URI }}
         run: |
@@ -73,8 +73,13 @@ jobs:
               serverSelectionTimeoutMS: 20000,
             });
 
-            await mongoose.connection.db.admin().command({ ping: 1 });
-            console.log("MongoDB Atlas connection and ping succeeded.");
+            const collections = await mongoose.connection.db
+              .listCollections()
+              .toArray();
+
+            console.log(
+              `MongoDB Atlas connection succeeded. Found ${collections.length} collections.`
+            );
           } finally {
             await mongoose.disconnect();
           }
