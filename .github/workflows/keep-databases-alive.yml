@@ -1,0 +1,81 @@
+name: Keep Databases Alive
+
+on:
+  schedule:
+    # Supabase: a few real database requests each day.
+    - cron: "17 8,14,20 * * *"
+    # MongoDB Atlas Free: establish a connection weekly (well before its 30-day inactivity pause).
+    - cron: "37 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  supabase-keep-alive:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 8,14,20 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Query Supabase PostgreSQL through REST
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+
+          : "${SUPABASE_URL:?Missing SUPABASE_URL secret}"
+          : "${SUPABASE_PUBLISHABLE_KEY:?Missing SUPABASE_PUBLISHABLE_KEY secret}"
+
+          status=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" \
+            --max-time 20 \
+            --header "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
+            "${SUPABASE_URL%/}/rest/v1/products?select=id&limit=1")
+
+          echo "Supabase HTTP status: ${status}"
+          if [[ "${status}" != "200" ]]; then
+            echo "::error::Supabase REST query failed."
+            exit 1
+          fi
+
+          echo "Supabase PostgreSQL query completed successfully."
+
+  mongodb-keep-alive:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '37 8 * * 1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install production dependencies
+        run: npm ci --omit=dev
+
+      - name: Connect to MongoDB Atlas and ping
+        env:
+          MONGO_URI: ${{ secrets.MONGO_URI }}
+        run: |
+          node --input-type=module <<'NODE'
+          import mongoose from "mongoose";
+
+          if (!process.env.MONGO_URI) {
+            throw new Error("Missing MONGO_URI secret");
+          }
+
+          try {
+            await mongoose.connect(process.env.MONGO_URI, {
+              serverSelectionTimeoutMS: 20000,
+            });
+
+            await mongoose.connection.db.admin().command({ ping: 1 });
+            console.log("MongoDB Atlas connection and ping succeeded.");
+          } finally {
+            await mongoose.disconnect();
+          }
+          NODE
