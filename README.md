@@ -1,5 +1,7 @@
 # Full Stack E-commerce — Backend
 
+[![Keep Databases Alive](https://github.com/joacocaturelli/ecommerce-api/actions/workflows/keep-databases-alive.yml/badge.svg)](https://github.com/joacocaturelli/ecommerce-api/actions/workflows/keep-databases-alive.yml)
+
 API REST desarrollada con **Node.js y Express** para un sistema de e-commerce Full Stack.
 
 El backend gestiona autenticación, usuarios, productos, carrito, pedidos, reseñas, wishlist, pagos mediante Stripe, imágenes mediante Cloudinary y documentación de la API con Swagger/OpenAPI.
@@ -195,6 +197,16 @@ Modo producción:
 ```bash
 npm start
 ```
+
+## Mantenimiento de las bases de datos (planes gratuitos)
+
+Tanto Supabase como MongoDB Atlas pausan los proyectos gratuitos inactivos, así que un workflow de GitHub Actions (`.github/workflows/keep-databases-alive.yml`) mantiene ambos activos:
+
+- **Supabase (PostgreSQL):** ejecuta una consulta SQL real tres veces al día a través del pooler en modo sesión (compatible con IPv4, que es lo que ofrecen los runners de GitHub).
+- **MongoDB Atlas:** abre una conexión y consulta la base de datos una vez al día.
+- **El propio workflow:** se reactiva a sí mismo a diario, porque GitHub desactiva los workflows programados de repositorios públicos tras 60 días sin actividad.
+
+El badge al inicio del README muestra el estado de la última ejecución.
 
 ## Estado del proyecto
 

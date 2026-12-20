@@ -2,10 +2,10 @@ name: Keep Databases Alive
 
 on:
   schedule:
-    # Supabase: a few real database requests each day.
+    # Supabase: consultas SQL reales varias veces al día.
     - cron: "17 8,14,20 * * *"
-    # MongoDB Atlas Free: establish a connection weekly (well before its 30-day inactivity pause).
-    - cron: "37 8 * * 1"
+    # MongoDB Atlas Free + mantener activo este workflow: diario.
+    - cron: "37 8 * * *"
   workflow_dispatch:
 
 permissions:
@@ -15,72 +15,75 @@ jobs:
   supabase-keep-alive:
     if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 8,14,20 * * *'
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 3
     steps:
-      - name: Query Supabase PostgreSQL through REST
+      - name: Query Supabase (SQL via session pooler)
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           set -euo pipefail
 
-          : "${SUPABASE_URL:?Missing SUPABASE_URL secret}"
-          : "${SUPABASE_PUBLISHABLE_KEY:?Missing SUPABASE_PUBLISHABLE_KEY secret}"
+          : "${SUPABASE_DB_URL:?Missing SUPABASE_DB_URL secret}"
 
-          status=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" \
-            --max-time 20 \
-            --header "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
-            "${SUPABASE_URL%/}/rest/v1/products?select=id&limit=1")
-
-          echo "Supabase HTTP status: ${status}"
-          if [[ "${status}" != "200" ]]; then
-            echo "::error::Supabase REST query failed."
-            exit 1
-          fi
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -tAc "select count(*) from products;"
 
           echo "Supabase PostgreSQL query completed successfully."
 
   mongodb-keep-alive:
-    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '37 8 * * 1'
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '37 8 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
-      - name: Install production dependencies
-        run: npm ci --omit=dev
-
-      - name: Connect to MongoDB Atlas and check database
+      - name: Ping MongoDB Atlas
         env:
           MONGO_URI: ${{ secrets.MONGO_URI }}
         run: |
-          node --input-type=module <<'NODE'
-          import mongoose from "mongoose";
+          set -euo pipefail
 
-          if (!process.env.MONGO_URI) {
-            throw new Error("Missing MONGO_URI secret");
-          }
+          : "${MONGO_URI:?Missing MONGO_URI secret}"
+
+          mkdir /tmp/ping && cd /tmp/ping
+          npm init -y >/dev/null
+          npm install mongodb@7 --no-audit --no-fund
+
+          cat > ping.mjs <<'JS'
+          import { MongoClient } from "mongodb";
+
+          const client = new MongoClient(process.env.MONGO_URI, {
+            serverSelectionTimeoutMS: 20000,
+          });
 
           try {
-            await mongoose.connect(process.env.MONGO_URI, {
-              serverSelectionTimeoutMS: 20000,
-            });
+            await client.connect();
 
-            const collections = await mongoose.connection.db
-              .listCollections()
-              .toArray();
+            const doc = await client
+              .db()
+              .collection("reviews")
+              .findOne({}, { projection: { _id: 1 } });
 
             console.log(
-              `MongoDB Atlas connection succeeded. Found ${collections.length} collections.`
+              `MongoDB Atlas query succeeded (reviews: ${doc ? "with data" : "empty"}).`
             );
           } finally {
-            await mongoose.disconnect();
+            await client.close();
           }
-          NODE
+          JS
+
+          node ping.mjs
+
+  keep-workflow-enabled:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '37 8 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: Re-enable this workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/keep-databases-alive.yml/enable"
