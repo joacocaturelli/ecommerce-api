@@ -42,7 +42,7 @@ export const addItem = async (req, res, next) => {
     if (quantity !== undefined) {
       const quantityResult = needNumber(quantity, { integer: true });
 
-      if (!quantityResult.ok) {
+      if (!quantityResult.ok || quantityResult.content < 1) {
         throw new CustomError("badInput");
       }
 

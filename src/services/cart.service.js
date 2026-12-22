@@ -90,7 +90,10 @@ export const addItem = async (userId, productId, quantity = 1) => {
     const finalQuantity = existingItem ? existingItem.quantity + quantity : quantity;
 
     if (product.stock < finalQuantity) {
-      throw new CustomError("badInput");
+      throw new CustomError(
+        "badInput",
+        `No hay stock suficiente. Unidades disponibles: ${product.stock}`,
+      );
     }
 
     // Si existe el producto en el carrito y la cantidad
@@ -191,7 +194,7 @@ export const checkOut = async (userId) => {
       // Lo leemos de nuevo: pudo cambiar mientras esperabamos el bloqueo
       const cart = await tx.cart.findUnique({
         where: { id: activeCart.id },
-        include: { items: true },
+        include: { items: { include: { product: true } } },
       });
 
       if (cart.status !== "ACTIVE") {
@@ -202,44 +205,26 @@ export const checkOut = async (userId) => {
         throw new CustomError("badInput");
       }
 
-      // Obtenemos los ids de los productos
-      const productIds = cart.items.map((item) => item.productId);
-
-      // Buscamos esos productos con sus ids
-      const products = await tx.product.findMany({
-        where: {
-          id: { in: productIds },
-        },
-      });
-
-      // Creamos un map para acceder rapidamente a cada producto
-      const productsMap = Object.fromEntries(products.map((product) => [product.id, product]));
-
       // Calculamos el total actual del carrito
-      const total = cart.items.reduce((sum, item) => {
-        const product = productsMap[item.productId];
+      const total = cart.items.reduce(
+        (sum, { product, quantity }) => sum.plus(product.price.times(quantity)), // La forma recomendada por Prisma para decimales
+        new Prisma.Decimal(0),
+      );
 
-        if (!product) {
-          throw new CustomError("notFound");
-        }
-
-        return sum.plus(product.price.times(item.quantity)); // La forma recomendada por Prisma para decimales
-      }, new Prisma.Decimal(0));
-
-      // Comprobamos el stock actual
-      for (const item of cart.items) {
-        const product = productsMap[item.productId];
-
-        if (!product) {
-          throw new CustomError("notFound");
-        }
-
+      // Comprobamos que todo se pueda comprar y, si no, decimos qué producto falla
+      for (const { product, quantity } of cart.items) {
         if (!product.isActive) {
-          throw new CustomError("notFound");
+          throw new CustomError(
+            "unavailable",
+            `"${product.name}" ya no está disponible. Quítalo del carrito para continuar`,
+          );
         }
 
-        if (product.stock < item.quantity) {
-          throw new CustomError("badInput");
+        if (product.stock < quantity) {
+          throw new CustomError(
+            "unavailable",
+            `No hay stock suficiente de "${product.name}". Unidades disponibles: ${product.stock}`,
+          );
         }
       }
 
@@ -290,16 +275,14 @@ export const checkOut = async (userId) => {
       }
 
       // Creamos el snapshot actual de los productos
-      for (const item of cart.items) {
-        const product = productsMap[item.productId];
-
+      for (const { product, quantity } of cart.items) {
         // Guardamos el historial: que se compro, cuanto y a que precio
         await tx.orderItem.create({
           data: {
             orderId: order.id,
             productId: product.id,
             productName: product.name,
-            quantity: item.quantity,
+            quantity,
             price: product.price,
           },
         });
