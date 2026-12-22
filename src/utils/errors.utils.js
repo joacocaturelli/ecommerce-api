@@ -34,6 +34,16 @@ const errors = {
     message: "Resource already exists",
   },
 
+  alreadyPaid: {
+    statusCode: 409,
+    message: "Este carrito ya está pagado, estamos procesando tu pedido",
+  },
+
+  checkoutInProgress: {
+    statusCode: 409,
+    message: "Ya hay otro pago en curso para este carrito, inténtalo de nuevo",
+  },
+
   badError: {
     statusCode: 500,
     message: "Something went wrong",

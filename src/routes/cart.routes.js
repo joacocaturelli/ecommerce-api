@@ -217,6 +217,8 @@ router.delete(
  *         $ref: "#/components/responses/NoTokenError"
  *       400:
  *         $ref: "#/components/responses/BadInputError"
+ *       409:
+ *         description: El carrito ya está pagado o hay otro checkout en curso.
  *       500:
  *         $ref: "#/components/responses/ServerError"
  */
