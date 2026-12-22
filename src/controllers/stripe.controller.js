@@ -1,5 +1,6 @@
 import stripe from "../config/stripe.js";
 import { env } from "../config/env.js";
+import CustomError from "../utils/errors.utils.js";
 import {
   handleCheckoutSessionCompleted,
   handleCheckoutSessionCancelled,
@@ -14,7 +15,7 @@ export const stripeWebhook = async (req, res, next) => {
     event = stripe.webhooks.constructEvent(req.body, signature, env.STRIPE_WEBHOOK_SECRET);
   } catch (error) {
     console.log("Error verificando webhook de Stripe:", error.message);
-    return next(error);
+    return next(new CustomError("badInput", "Firma de Stripe no válida"));
   }
 
   try {

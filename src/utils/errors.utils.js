@@ -1,37 +1,37 @@
 const errors = {
   badInput: {
     statusCode: 400,
-    message: "Incorrect input data",
+    message: "Los datos enviados no son válidos",
   },
 
   missingInput: {
     statusCode: 400,
-    message: "Missing input data",
+    message: "Faltan datos obligatorios",
   },
 
   wrongCredentials: {
     statusCode: 401,
-    message: "Incorrect credentials",
+    message: "Email o contraseña incorrectos",
   },
 
   noToken: {
     statusCode: 401,
-    message: "Invalid token or expired",
+    message: "Inicia sesión para continuar",
   },
 
   forbidden: {
     statusCode: 403,
-    message: "Insufficient permissions",
+    message: "No tienes permiso para hacer esto",
   },
 
   notFound: {
     statusCode: 404,
-    message: "Resource not found",
+    message: "No encontrado",
   },
 
   conflict: {
     statusCode: 409,
-    message: "Resource already exists",
+    message: "Ya existe",
   },
 
   alreadyPaid: {
@@ -44,17 +44,23 @@ const errors = {
     message: "Ya hay otro pago en curso para este carrito, inténtalo de nuevo",
   },
 
+  unavailable: {
+    statusCode: 409,
+    message: "Hay productos que ya no están disponibles",
+  },
+
   badError: {
     statusCode: 500,
-    message: "Something went wrong",
+    message: "Algo ha salido mal",
   },
 };
 
 export default class CustomError extends Error {
-  constructor(errorType) {
+  // message permite explicar el caso concreto en lugar del texto general
+  constructor(errorType, message) {
     const error = errors[errorType] ?? errors.badError;
 
-    super(error.message);
+    super(message ?? error.message);
 
     this.name = "CustomError";
     this.statusCode = error.statusCode;

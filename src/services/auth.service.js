@@ -30,7 +30,7 @@ export const registerUser = async ({ password, email, name }) => {
     console.log("Error registering user", error.message);
 
     if (error.code === "P2002") {
-      throw new CustomError("conflict");
+      throw new CustomError("conflict", "Ya existe una cuenta con ese email");
     }
     throw error;
   }

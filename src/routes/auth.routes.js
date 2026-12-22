@@ -48,6 +48,7 @@ router.post(
   "/register",
   authLimiter,
   validate.obligatory(["email", "password", "name"]),
+  validate.text({ email: 254, password: 1000, name: 60 }),
   validate.register,
   authController.registerUser,
 );
@@ -101,6 +102,7 @@ router.post(
 router.post(
   "/login",
   validate.obligatory(["email", "password"]),
+  validate.text({ email: 254, password: 1000 }),
   loginIpLimiter,
   loginLimiter,
   authController.loginUser,

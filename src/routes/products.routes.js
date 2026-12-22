@@ -165,7 +165,12 @@ router.get("/:productId/reviews", getReviewByProduct);
  *       500:
  *         $ref: "#/components/responses/ServerError"
  */
-router.post("/:productId/reviews", authMiddleware, createReviewByProduct);
+router.post(
+  "/:productId/reviews",
+  authMiddleware,
+  validate.text({ comment: 1000 }),
+  createReviewByProduct,
+);
 
 /**
  * @openapi
@@ -232,6 +237,7 @@ router.post(
   requiredRole,
   upload.single("imageUrl"),
   validate.obligatory(["name", "price"]),
+  validate.text({ name: 120, description: 2000 }),
   productsController.createOneProduct,
 );
 
@@ -294,6 +300,7 @@ router.put(
   upload.single("imageUrl"),
   validate.removeEmptyMultipartFields,
   validate.necessaryOne(["name", "description", "price", "stock"], { file: true }),
+  validate.text({ name: 120, description: 2000 }),
   productsController.updateOneProduct,
 );
 

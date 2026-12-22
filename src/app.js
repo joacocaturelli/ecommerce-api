@@ -42,6 +42,12 @@ app.use(express.json()); // Para leer los datos del body
 app.use(express.urlencoded({ extended: true })); // Para leer los datos del body en formato urlencode
 app.use(cookieParser());
 
+// Sin body, Express 5 deja req.body como undefined
+app.use((req, res, next) => {
+  req.body ??= {};
+  return next();
+});
+
 // 🔑 IMPORTANTE: Configurar Express para confiar en el proxy (Render)
 // Esto es necesario para que el rate limiter funcione correctamente
 // cuando la app está detrás de un proxy como Render, Nginx, etc.

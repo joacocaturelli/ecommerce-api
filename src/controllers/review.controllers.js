@@ -44,7 +44,12 @@ export const createReviewByProduct = async (req, res, next) => {
       throw new CustomError("badInput");
     }
 
-    const result = await reviewService.createReview(id, productId, rating, comment);
+    const result = await reviewService.createReview(
+      id,
+      productId,
+      ratingResult.content,
+      comment,
+    );
 
     return res.status(201).json({
       ok: true,
