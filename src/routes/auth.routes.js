@@ -2,7 +2,7 @@ import express from "express";
 import * as authController from "../controllers/auth.controller.js";
 import * as validate from "../middlewares/validate.middleware.js";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
-import { authLimiter } from "../utils/common.utils.js";
+import { authLimiter, loginIpLimiter, loginLimiter } from "../utils/common.utils.js";
 
 const router = express.Router();
 
@@ -100,8 +100,9 @@ router.post(
  */
 router.post(
   "/login",
-  authLimiter,
   validate.obligatory(["email", "password"]),
+  loginIpLimiter,
+  loginLimiter,
   authController.loginUser,
 );
 

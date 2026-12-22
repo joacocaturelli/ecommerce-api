@@ -78,9 +78,11 @@ src/
 ├── routes/
 ├── services/
 ├── utils/
-├── tests/
 └── app.js
+tests/
 ```
+
+Los tests se ejecutan con `npm test`. Usan un Postgres en memoria y un Stripe simulado, así que no necesitan `.env` ni tocan las bases de datos reales.
 
 ## Arquitectura
 
