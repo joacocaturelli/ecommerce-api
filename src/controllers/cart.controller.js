@@ -60,6 +60,28 @@ export const addItem = async (req, res, next) => {
   }
 };
 
+export const updateItem = async (req, res, next) => {
+  try {
+    const { productId, quantity } = req.body;
+    const { id } = res.locals;
+
+    const quantityResult = needNumber(quantity, { integer: true });
+
+    if (!quantityResult.ok || quantityResult.content < 1) {
+      throw new CustomError("badInput");
+    }
+
+    const result = await cartService.updateItem(id, productId, quantityResult.content);
+
+    return res.json({
+      ok: true,
+      data: result.content,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const removeItem = async (req, res, next) => {
   try {
     const { productId } = req.body;
