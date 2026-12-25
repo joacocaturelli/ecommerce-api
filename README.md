@@ -1,207 +1,104 @@
-# Full Stack E-commerce — Backend
+# Mi Tiendita Online — Backend
 
 [![Keep Databases Alive](https://github.com/joacocaturelli/ecommerce-api/actions/workflows/keep-databases-alive.yml/badge.svg)](https://github.com/joacocaturelli/ecommerce-api/actions/workflows/keep-databases-alive.yml)
 
-API REST desarrollada con **Node.js y Express** para un sistema de e-commerce Full Stack.
+API REST de una tienda de ropa Full Stack, hecha con **Node.js**, **Express**, **PostgreSQL** y **MongoDB**. Gestiona cuentas, catálogo, carrito, pagos con Stripe, pedidos, reseñas y el panel de administración.
 
-El backend gestiona autenticación, usuarios, productos, carrito, pedidos, reseñas, wishlist, pagos mediante Stripe, imágenes mediante Cloudinary y documentación de la API con Swagger/OpenAPI.
+**[Ver la tienda](https://mitienditaonline.netlify.app)** · [Documentación de la API](https://backend-e-commerce-keoz.onrender.com/api/docs) · [Repositorio del frontend](https://github.com/joacocaturelli/ecommerce-frontend)
 
-## Demo
+![Panel de administración](https://raw.githubusercontent.com/joacocaturelli/ecommerce-frontend/main/docs/capturas/panel-resumen.webp)
 
-**Aplicación desplegada:**
+## Pruébala en un minuto
 
-https://mitienditaonline.netlify.app
+Entra en la [tienda](https://mitienditaonline.netlify.app), pulsa **Iniciar sesión** y después **Entrar como demo**. Puedes pagar con la tarjeta de prueba de Stripe `4242 4242 4242 4242`, cualquier fecha futura y cualquier CVC. No se cobra nada.
 
-### Repositorios relacionados
-
-Este repositorio forma parte de una aplicación Full Stack desarrollada conjuntamente con un frontend independiente.
-
-- **Frontend:** https://github.com/joacocaturelli/ecommerce-frontend
-- **Documentación API :** https://backend-e-commerce-keoz.onrender.com/api/docs
+El servidor es gratuito y se duerme: la primera carga puede tardar cerca de un minuto. Hay más capturas en el [repositorio del frontend](https://github.com/joacocaturelli/ecommerce-frontend#capturas).
 
 ## Funcionalidades
 
-- Registro e inicio de sesión de usuarios.
-- Autenticación mediante JWT y cookies HTTP-only.
-- Autorización basada en roles (`USER` / `ADMIN`).
-- CRUD de productos.
-- Gestión de carrito de compra.
-- Creación y gestión de pedidos.
-- Checkout y pagos mediante Stripe.
-- Webhooks de Stripe.
-- Sistema de reseñas.
-- Wishlist.
-- Subida y gestión de imágenes mediante Cloudinary.
-- Validación de datos.
-- Manejo centralizado de errores.
-- Protección mediante Helmet.
-- Rate limiting.
-- Configuración de CORS.
-- Documentación de la API mediante Swagger / OpenAPI.
-- Persistencia de datos con PostgreSQL, Prisma ORM y MongoDB.
+- **Cuentas:** registro, sesión, perfil editable y cuenta demo.
+- **Catálogo:** productos con categorías, stock e imágenes en Cloudinary.
+- **Compra:** carrito, pago con Stripe y pedidos.
+- **Opiniones:** reseñas y lista de deseos.
+- **Administración:** resumen de la tienda y gestión de productos, usuarios, reseñas y pedidos.
+- **Documentación** de todas las rutas con Swagger.
 
-## Tecnologías utilizadas
+## Tecnologías
 
-### Backend
+| Para qué | Con qué |
+|---|---|
+| Servidor | Node.js 24, Express 5 |
+| Usuarios, productos, carritos y pedidos | PostgreSQL (Supabase) con Prisma |
+| Reseñas y lista de deseos | MongoDB (Atlas) con Mongoose |
+| Pagos e imágenes | Stripe y Cloudinary |
+| Pruebas | Jest y PGlite |
+| Despliegue | Render y GitHub Actions |
 
-- Node.js
-- Express
-- JavaScript
-- Prisma ORM
-- PostgreSQL
-- MongoDB
-- JWT
-- bcrypt
-- Jest
+## Decisiones técnicas
 
-### Servicios externos
+### Pagos
 
-- Stripe
-- Cloudinary
+- **Stripe confirma el pago, no el navegador.** El pedido se marca como pagado cuando llega el webhook con una firma válida.
+- **No se puede pagar dos veces el mismo carrito.** Al empezar un pago nuevo se cierra el anterior, y el carrito se bloquea en la base de datos mientras se crea el pedido.
+- **Cada pedido guarda el nombre y el precio de sus productos,** así que no cambia aunque se editen después.
 
-### Seguridad y documentación
+### Datos
 
-- Helmet
-- express-rate-limit
-- CORS
-- Swagger / OpenAPI
+- **Un solo carrito activo por usuario,** garantizado por un índice único parcial y no solo por el código. Resiste varias peticiones a la vez.
+- **Los productos con pedidos se desactivan en lugar de borrarse,** para no romper el historial.
 
-## Estructura del proyecto
+### Seguridad
 
-La estructura está organizada para separar la lógica de negocio, acceso a datos, controladores, rutas y middlewares.
+- **El rol de administrador se consulta en cada petición.** Si se le quita a alguien, pierde el acceso al momento.
+- **La sesión va en una cookie HTTP-only** y las contraseñas se guardan con bcrypt.
+- **Se rechazan las contraseñas filtradas** con Have I Been Pwned, enviando solo los 5 primeros caracteres de su huella.
+- **RLS está activado en todas las tablas,** para que la API pública de Supabase no dé acceso a los datos.
+- **Hay límite de peticiones por visitante,** además de Helmet y CORS.
+
+## Estructura
 
 ```text
+prisma/           Esquema y migraciones
 src/
-├── config/
-├── controllers/
-├── middlewares/
-├── routes/
-├── services/
-├── utils/
-└── app.js
+├── config/       Conexiones y variables de entorno
+├── routes/       Rutas y su documentación Swagger
+├── middlewares/  Sesión, roles, validación y errores
+├── controllers/  Leen la petición y responden
+├── services/     Lógica de negocio y acceso a datos
+├── models/       Modelos de MongoDB
+└── utils/
 tests/
 ```
 
-Los tests se ejecutan con `npm test`. Usan un Postgres en memoria y un Stripe simulado, así que no necesitan `.env` ni tocan las bases de datos reales.
-
-## Arquitectura
-
-El proyecto utiliza una arquitectura modular basada en separación de responsabilidades:
-
-```text
-Routes
-   ↓
-Middlewares
-   ↓
-Controllers
-   ↓
-Services
-   ↓
-Database
-   ↓
-Response
-```
-
-### Capa de datos
-
-Se utilizan dos bases de datos según el tipo de información:
-
-- **PostgreSQL + Prisma ORM:** usuarios, productos, carritos, pedidos y sus relaciones.
-- **MongoDB:** reseñas, wishlist y registros adicionales.
-
-## Principales módulos
-
-### Autenticación
-
-- Registro de usuarios.
-- Inicio y cierre de sesión.
-- Autenticación mediante JWT.
-- Cookies HTTP-only.
-- Autorización basada en roles.
-- Protección de rutas.
-- Cambio de nombre y de contraseña por el propio usuario.
-- Rechazo de contraseñas filtradas con Have I Been Pwned: solo se envían los 5 primeros caracteres de su huella.
-- Cuenta demo opcional para probar la tienda sin registrarse (`DEMO_USER_EMAIL`).
-
-### Productos
-
-- Listado de productos.
-- Consulta individual.
-- Creación de productos.
-- Actualización.
-- Eliminación.
-- Gestión de imágenes.
-
-### Carrito
-
-- Creación y consulta del carrito.
-- Añadir productos.
-- Modificar cantidades.
-- Eliminar productos.
-- Vaciar carrito.
-- Proceso de checkout.
-
-### Pedidos
-
-- Creación de pedidos.
-- Consulta de pedidos.
-- Gestión del estado del pedido.
-- Integración con Stripe.
-
-### Reseñas y Wishlist
-
-- Creación y gestión de reseñas.
-- Añadir y eliminar productos de favoritos.
-- Consulta de wishlist.
+Una petición pasa por ruta → middlewares → controlador → servicio → base de datos.
 
 ## Instalación
 
-### 1. Clonar el repositorio
+Necesitas Node.js 24, una base de datos PostgreSQL, otra MongoDB y cuentas gratuitas de Stripe (en modo prueba) y Cloudinary.
 
 ```bash
 git clone https://github.com/joacocaturelli/ecommerce-api.git
-cd projectBackEnd
-```
-
-### 2. Instalar dependencias
-
-```bash
+cd ecommerce-api
 npm install
 ```
 
-### 3. Configurar las variables de entorno
-
-Crear un archivo `.env` en la raíz del proyecto con las variables necesarias para:
-
-- PostgreSQL
-- MongoDB
-- JWT
-- Cloudinary
-- Stripe
-- CORS
-- Configuración del servidor
-
-### 4. Configurar Prisma
-
-Ejecutar las migraciones correspondientes:
+Copia `.env.example` como `.env` y rellena sus valores. Después crea las tablas y arranca el servidor:
 
 ```bash
-npx prisma migrate dev
-```
-
-### 5. Ejecutar el servidor
-
-Modo desarrollo:
-
-```bash
+npx prisma migrate deploy
+npx prisma generate
 npm run dev
 ```
 
-Modo producción:
+La API queda en `http://localhost:3000` y su documentación en `http://localhost:3000/api/docs`.
+
+## Tests
 
 ```bash
-npm start
+npm test
 ```
+
+Usan un Postgres en memoria con las migraciones reales y un Stripe simulado. No necesitan `.env` ni tocan las bases de datos reales. GitHub Actions los ejecuta en cada pull request.
 
 ## Mantenimiento de las bases de datos (planes gratuitos)
 
@@ -213,8 +110,6 @@ Tanto Supabase como MongoDB Atlas pausan los proyectos gratuitos inactivos, así
 
 El badge al inicio del README muestra el estado de la última ejecución.
 
-## Estado del proyecto
+## Sobre el proyecto
 
-Proyecto desarrollado como parte de mi formación como **Full Stack Developer**, aplicando tecnologías y prácticas utilizadas en el desarrollo de aplicaciones web modernas.
-
-Actualmente se encuentra desplegado y funcional.
+Nació como proyecto del bootcamp de Desarrollo Web Full Stack de The Bridge y lo he seguido mejorando después.

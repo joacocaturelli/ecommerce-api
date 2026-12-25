@@ -11,20 +11,23 @@ const cartItems = {
   orderBy: [{ product: { name: "asc" } }, { id: "asc" }],
 };
 
+const findActiveCart = (userId) =>
+  prisma.cart.findFirst({
+    where: { userId, status: "ACTIVE" },
+    include: { items: cartItems },
+  });
+
+const createCart = async (userId) => {
+  // Si otra petición simultánea ya lo ha creado, no hace nada y usamos ese
+  await prisma.cart.createMany({ data: { userId }, skipDuplicates: true });
+
+  return findActiveCart(userId);
+};
+
 // Obtenemos el carrito active del user y si no tiene se lo creamos
 export const getCart = async (userId) => {
   try {
-    let result = await prisma.cart.findFirst({
-      where: { userId, status: "ACTIVE" },
-      include: { items: cartItems },
-    });
-
-    if (!result) {
-      result = await prisma.cart.create({
-        data: { userId },
-        include: { items: true },
-      });
-    }
+    const result = (await findActiveCart(userId)) ?? (await createCart(userId));
 
     return {
       ok: true,
@@ -108,7 +111,8 @@ export const addItem = async (userId, productId, quantity = 1) => {
       return {
         ok: true,
         content: await prisma.cartItem.update({
-          where: { id: existingItem.id },
+          // Solo si nadie ha cambiado la cantidad desde que la leímos
+          where: { id: existingItem.id, quantity: existingItem.quantity },
           data: { quantity: finalQuantity },
         }),
       };
@@ -126,6 +130,12 @@ export const addItem = async (userId, productId, quantity = 1) => {
       }),
     };
   } catch (error) {
+    // Otra petición simultánea ha añadido, cambiado o quitado este producto:
+    // repetimos con los datos actuales
+    if (error.code === "P2002" || error.code === "P2025") {
+      return addItem(userId, productId, quantity);
+    }
+
     console.log("Error adding item to cart:", error.message);
     throw error;
   }
