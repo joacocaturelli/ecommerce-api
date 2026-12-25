@@ -63,6 +63,8 @@ model Cart {
   items         CartItem[]
   orders        Order[]
 
+  // Un solo carrito ACTIVE por usuario: índice único parcial creado en la
+  // migración one_active_cart_per_user, porque aquí no se puede expresar
   @@map("carts")
 }
 

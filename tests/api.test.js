@@ -202,6 +202,57 @@ describe("carrito", () => {
   });
 });
 
+describe("un solo carrito activo por usuario", () => {
+  test("varias peticiones a la vez usan el mismo carrito", async () => {
+    const responses = await Promise.all(
+      Array.from({ length: 6 }, () => request("GET", "/api/cart", { as: user })),
+    );
+
+    expect(responses.map((response) => response.status)).toEqual(Array(6).fill(200));
+    expect(new Set(responses.map((response) => response.data.id)).size).toBe(1);
+    expect(await prisma.cart.count({ where: { userId: user.id } })).toBe(1);
+  });
+
+  test("añadir el mismo producto varias veces a la vez suma las unidades", async () => {
+    const responses = await Promise.all(
+      Array.from({ length: 3 }, () => addToCart({ productId: product.id, quantity: 1 })),
+    );
+
+    expect(responses.every((response) => response.status < 300)).toBe(true);
+    expect(await prisma.cartItem.findMany()).toMatchObject([{ quantity: 3 }]);
+  });
+
+  test("la base de datos rechaza un segundo carrito activo", async () => {
+    await prisma.cart.create({ data: { userId: user.id } });
+
+    await expect(prisma.cart.create({ data: { userId: user.id } })).rejects.toMatchObject({
+      code: "P2002",
+    });
+  });
+
+  test("permite uno activo junto a los ya comprados, y uno por usuario", async () => {
+    await prisma.cart.createMany({
+      data: [
+        { userId: user.id, status: "CHECKED_OUT" },
+        { userId: user.id, status: "CHECKED_OUT" },
+        { userId: user.id },
+        { userId: admin.id },
+      ],
+    });
+
+    expect(await prisma.cart.count()).toBe(4);
+  });
+});
+
+test("todas las tablas tienen activada la seguridad por filas (RLS)", async () => {
+  const tables = await prisma.$queryRaw`
+    SELECT relname, relrowsecurity FROM pg_class
+    WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'`;
+
+  expect(tables.length).toBeGreaterThan(0);
+  expect(tables.filter((table) => !table.relrowsecurity)).toEqual([]);
+});
+
 describe("errores", () => {
   test("los mensajes salen en español", async () => {
     expect((await request("GET", "/api/cart")).error).toBe(
