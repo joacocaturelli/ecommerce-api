@@ -88,9 +88,24 @@ router.post(
  *                   type: boolean
  *                   example: true
  *                 data:
- *                   type: string
- *                   example: "Welcome"
- *       403:
+ *                   type: object
+ *                   properties:
+ *                     user:
+ *                       type: object
+ *                       properties:
+ *                         id:
+ *                           type: string
+ *                           example: "550e8400-e29b-41d4-a716-446655440000"
+ *                         name:
+ *                           type: string
+ *                           example: "Ana"
+ *                         email:
+ *                           type: string
+ *                           example: "ana@example.com"
+ *                         role:
+ *                           type: string
+ *                           example: "USER"
+ *       401:
  *         $ref: "#/components/responses/WrongCredentialsError"
  *       400:
  *         $ref: "#/components/responses/BadInputError"
