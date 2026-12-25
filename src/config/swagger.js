@@ -222,7 +222,7 @@ export const swaggerSpec = swaggerJSDoc({
           required: ["email", "password"],
           properties: {
             email: { type: "string", example: "user@swagger.com" },
-            password: { type: "string", example: "12345678" },
+            password: { type: "string", example: "tu-contraseña-segura" },
           },
         },
 
@@ -231,7 +231,7 @@ export const swaggerSpec = swaggerJSDoc({
           required: ["email", "password", "name"],
           properties: {
             email: { type: "string", example: "user@swagger.com" },
-            password: { type: "string", example: "12345678" },
+            password: { type: "string", example: "tu-contraseña-segura" },
             name: { type: "string", example: "SwaggerUser21" },
           },
         },
