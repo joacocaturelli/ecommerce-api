@@ -1,6 +1,7 @@
 import * as productsService from "../services/products.service.js"; // Importamos el objeto con las funciones de services
 import CustomError from "../utils/errors.utils.js";
 import { needNumber } from "../utils/common.utils.js";
+import { isAdmin } from "../middlewares/requireRole.middleware.js";
 
 export const getProducts = async (req, res, next) => {
   try {
@@ -32,7 +33,7 @@ export const getProduct = async (req, res, next) => {
     const result = await productsService.getProductById(id);
 
     // Un producto desactivado solo lo puede ver un ADMIN, que lo necesita para editarlo
-    if (!result.content.isActive && res.locals.role !== "ADMIN") {
+    if (!result.content.isActive && !(await isAdmin(res.locals.id))) {
       throw new CustomError("notFound");
     }
 
@@ -156,6 +157,20 @@ export const deleteOneProduct = async (req, res, next) => {
     const { id } = req.params;
 
     const result = await productsService.deleteProduct(id);
+
+    return res.json({
+      ok: true,
+      data: result.content,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// Funcion para borrar un producto de forma definitiva
+export const removeOneProduct = async (req, res, next) => {
+  try {
+    const result = await productsService.removeProduct(req.params.id);
 
     return res.json({
       ok: true,

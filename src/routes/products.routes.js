@@ -422,4 +422,38 @@ router.put("/deactivate/:id", authMiddleware, requiredRole, productsController.d
  */
 router.put("/activate/:id", authMiddleware, requiredRole, productsController.restoreOneProduct);
 
+/**
+ * @openapi
+ * /api/products/{id}:
+ *   delete:
+ *     summary: Borrar un producto de forma definitiva (solo ADMIN)
+ *     description: >
+ *       Borra también sus reseñas y favoritos. Solo admite productos desactivados
+ *       que no estén en ningún pedido ni carrito.
+ *     tags:
+ *       - Products
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Producto borrado
+ *       401:
+ *         $ref: "#/components/responses/NoTokenError"
+ *       403:
+ *         $ref: "#/components/responses/UnauthorizedError"
+ *       404:
+ *         $ref: "#/components/responses/NotFoundError"
+ *       409:
+ *         description: Está activo, o en algún pedido o carrito
+ *       500:
+ *         $ref: "#/components/responses/ServerError"
+ */
+router.delete("/:id", authMiddleware, requiredRole, productsController.removeOneProduct);
+
 export default router;

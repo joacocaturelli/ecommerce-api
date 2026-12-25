@@ -14,6 +14,7 @@ import userRoutes from "./routes/users.routes.js";
 import wishListRoutes from "./routes/wishlist.routes.js";
 import cartRoutes from "./routes/cart.routes.js";
 import orderRoutes from "./routes/orders.routes.js";
+import adminRoutes from "./routes/admin.routes.js";
 
 import { stripeWebhook } from "./controllers/stripe.controller.js";
 
@@ -64,6 +65,7 @@ app.use("/api/users", userRoutes);
 app.use("/api/wishlist", wishListRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/orders", orderRoutes);
+app.use("/api/admin", adminRoutes);
 
 app.use((req, res, next) => {
   return next(new CustomError("notFound"));
