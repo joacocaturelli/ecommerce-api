@@ -2,7 +2,13 @@ import express from "express";
 import * as authController from "../controllers/auth.controller.js";
 import * as validate from "../middlewares/validate.middleware.js";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
-import { authLimiter, loginIpLimiter, loginLimiter } from "../utils/common.utils.js";
+import {
+  authConnectionLimiter,
+  authLimiter,
+  loginConnectionLimiter,
+  loginIpLimiter,
+  loginLimiter,
+} from "../utils/common.utils.js";
 
 const router = express.Router();
 
@@ -46,6 +52,7 @@ const router = express.Router();
  */
 router.post(
   "/register",
+  authConnectionLimiter,
   authLimiter,
   validate.obligatory(["email", "password", "name"]),
   validate.text({ email: 254, password: 1000, name: 60 }),
@@ -118,6 +125,7 @@ router.post(
   "/login",
   validate.obligatory(["email", "password"]),
   validate.text({ email: 254, password: 1000 }),
+  loginConnectionLimiter,
   loginIpLimiter,
   loginLimiter,
   authController.loginUser,

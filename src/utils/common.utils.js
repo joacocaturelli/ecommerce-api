@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { env } from "../config/env.js";
 
@@ -10,15 +11,29 @@ export const cookieOptions = {
   sameSite: "lax",
 };
 
-// Limitamos las peticiones a 100 por minuto
-export const limiter = rateLimit({
+// IP del visitante. Desde la web, req.ip es la de Netlify, que envía la del
+// visitante en una cabecera propia. Quien llame directo a Render puede inventarse
+// esa cabecera, por eso cada límite tiene además un tope por conexión (req.ip).
+const visitorKey = (req) => {
+  const visitorIp = req.get("x-nf-client-connection-ip");
+  return ipKeyGenerator(isIP(visitorIp ?? "") ? visitorIp : req.ip);
+};
+
+// Los topes por conexión son altos porque muchos visitantes comparten la de
+// Netlify. No envían cabeceras, para no tapar las del límite por visitante.
+const perConnection = { legacyHeaders: false, standardHeaders: false };
+
+const generalWindow = {
   windowMs: 60 * 1000,
-  max: 100,
   message: {
     ok: false,
     error: "Demasiadas peticiones, intentalo de nuevo en 1 minuto",
   },
-});
+};
+
+// Limitamos las peticiones a 100 por minuto
+export const limiter = rateLimit({ ...generalWindow, max: 100, keyGenerator: visitorKey });
+export const connectionLimiter = rateLimit({ ...generalWindow, ...perConnection, max: 600 });
 
 const authWindow = {
   windowMs: 15 * 60 * 1000,
@@ -29,7 +44,8 @@ const authWindow = {
 };
 
 // Para el registro el limite es de 10 intentos cada 15min
-export const authLimiter = rateLimit({ ...authWindow, max: 10 });
+export const authLimiter = rateLimit({ ...authWindow, max: 10, keyGenerator: visitorKey });
+export const authConnectionLimiter = rateLimit({ ...authWindow, ...perConnection, max: 50 });
 
 // En el login solo cuentan las credenciales incorrectas (401)
 const failedLogins = {
@@ -46,12 +62,13 @@ export const loginLimiter = rateLimit({
   max: 10,
   keyGenerator: (req) => {
     const email = String(req.body.email).toLowerCase().slice(0, 254);
-    return `${ipKeyGenerator(req.ip)}|${email}`;
+    return `${visitorKey(req)}|${email}`;
   },
 });
 
 // 50 fallos por IP, para que no se puedan probar contraseñas en muchas cuentas
-export const loginIpLimiter = rateLimit({ ...failedLogins, max: 50 });
+export const loginIpLimiter = rateLimit({ ...failedLogins, max: 50, keyGenerator: visitorKey });
+export const loginConnectionLimiter = rateLimit({ ...failedLogins, ...perConnection, max: 150 });
 
 export const needNumber = (value, { integer = false } = {}) => {
   if (value === undefined || value === null || (typeof value === "string" && value.trim() === "")) {
