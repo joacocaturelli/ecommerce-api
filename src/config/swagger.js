@@ -59,6 +59,12 @@ export const swaggerSpec = swaggerJSDoc({
         // =====================
         // PRODUCT
         // =====================
+        Category: {
+          type: "string",
+          nullable: true,
+          enum: ["TOPS", "PANTS", "DRESSES", "OUTERWEAR", "ACCESSORIES"],
+        },
+
         Product: {
           type: "object",
           properties: {
@@ -69,6 +75,7 @@ export const swaggerSpec = swaggerJSDoc({
             stock: { type: "integer", example: 10 },
             imageUrl: { type: "string", nullable: true },
             isActive: { type: "boolean", example: true },
+            category: { $ref: "#/components/schemas/Category" },
             createdAt: { type: "string", format: "date-time", example: "2026-08-01T14:30:15.123Z" },
             updatedAt: { type: "string", format: "date-time", example: "2026-08-01T14:30:15.123Z" },
           },
@@ -248,6 +255,7 @@ export const swaggerSpec = swaggerJSDoc({
             description: { type: "string" },
             price: { type: "string", example: 999.99 },
             stock: { type: "integer", example: 10 },
+            category: { $ref: "#/components/schemas/Category" },
             imageUrl: { type: "string" },
           },
         },
@@ -262,6 +270,7 @@ export const swaggerSpec = swaggerJSDoc({
             description: { type: "string" },
             price: { type: "string" },
             stock: { type: "integer" },
+            category: { $ref: "#/components/schemas/Category" },
             imageUrl: { type: "string" },
           },
         },

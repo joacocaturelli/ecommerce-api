@@ -1,3 +1,4 @@
+import { Category } from "@prisma/client";
 import CustomError from "../utils/errors.utils.js";
 import { isPasswordLeaked } from "../utils/leakedPassword.utils.js";
 
@@ -64,6 +65,17 @@ export const text = (maxLengths) => {
 
     return next();
   };
+};
+
+// La categoría es opcional, pero si se envía tiene que existir
+export const category = (req, res, next) => {
+  const value = req.body.category;
+
+  if (value !== undefined && !Object.values(Category).includes(value)) {
+    return next(new CustomError("badInput", "La categoría no es válida"));
+  }
+
+  return next();
 };
 
 // Para contraseñas nuevas, al registrarse o al cambiarla
