@@ -3,6 +3,8 @@ import * as userControllers from "../controllers/users.controller.js";
 import * as validate from "../middlewares/validate.middleware.js";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
 import { requiredRole } from "../middlewares/requireRole.middleware.js";
+import { blockDemo } from "../middlewares/demo.middleware.js";
+import { passwordLimiter } from "../utils/common.utils.js";
 
 const router = express.Router();
 
@@ -36,6 +38,95 @@ const router = express.Router();
  *         $ref: "#/components/responses/NotFoundError"
  */
 router.get("/me", authMiddleware, userControllers.getProfile);
+
+// Las rutas /me van antes que /:id para que "me" no se tome por un id
+
+/**
+ * @openapi
+ * /api/users/me:
+ *   put:
+ *     summary: Cambiar el nombre propio
+ *     description: Solo cambia el nombre, el resto de campos se ignora.
+ *     tags:
+ *       - Users
+ *     security:
+ *       - cookieAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: ["name"]
+ *             properties:
+ *               name:
+ *                 type: string
+ *                 example: "Ana López"
+ *     responses:
+ *       200:
+ *         description: Guardado correctamente
+ *       400:
+ *         $ref: "#/components/responses/BadInputError"
+ *       401:
+ *         $ref: "#/components/responses/NoTokenError"
+ *       403:
+ *         description: La cuenta demo no permite hacer esto
+ */
+router.put(
+  "/me",
+  authMiddleware,
+  blockDemo,
+  validate.obligatory(["name"]),
+  validate.text({ name: 60 }),
+  userControllers.updateMyName,
+);
+
+/**
+ * @openapi
+ * /api/users/me/password:
+ *   put:
+ *     summary: Cambiar la contraseña propia
+ *     description: Pide la contraseña actual. Las sesiones ya abiertas siguen activas hasta que caducan (1 hora).
+ *     tags:
+ *       - Users
+ *     security:
+ *       - cookieAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: ["currentPassword", "newPassword"]
+ *             properties:
+ *               currentPassword:
+ *                 type: string
+ *                 example: "contraseña-actual"
+ *               newPassword:
+ *                 type: string
+ *                 example: "contraseña-nueva"
+ *     responses:
+ *       200:
+ *         description: Guardado correctamente
+ *       400:
+ *         $ref: "#/components/responses/BadInputError"
+ *       401:
+ *         $ref: "#/components/responses/NoTokenError"
+ *       403:
+ *         description: La cuenta demo no permite hacer esto
+ *       429:
+ *         $ref: "#/components/responses/TooManyRequests"
+ */
+router.put(
+  "/me/password",
+  authMiddleware,
+  blockDemo,
+  passwordLimiter,
+  validate.obligatory(["currentPassword", "newPassword"]),
+  validate.text({ currentPassword: 1000, newPassword: 1000 }),
+  validate.newPassword("newPassword"),
+  userControllers.updateMyPassword,
+);
 
 /**
  * @openapi

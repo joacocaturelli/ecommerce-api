@@ -139,6 +139,7 @@ export const swaggerSpec = swaggerJSDoc({
             userId: { type: "string" },
             rating: { type: "integer", minimum: 1, maximum: 5 },
             comment: { type: "string" },
+            author: { type: "string", example: "Ana L." },
           },
         },
 

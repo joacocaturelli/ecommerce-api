@@ -2,6 +2,15 @@ import prisma from "../config/prismaClient.js";
 import CustomError from "../utils/errors.utils.js";
 import { Review } from "../models/review.model.js";
 
+// Nombre e inicial del apellido: quien se registró no sabía que su nombre
+// completo sería público. Si puso su email, solo lo que va antes de la @
+const publicName = (name) => {
+  const words = name.trim().split("@")[0].split(/\s+/);
+  const initial = words.length > 1 ? ` ${words.at(-1)[0].toUpperCase()}.` : "";
+
+  return words[0] ? words[0] + initial : "Usuario";
+};
+
 export const getReviewByUser = async (userId) => {
   try {
     const result = await Review.find(
@@ -44,9 +53,21 @@ export const getReviewByProduct = async (productId) => {
       },
     );
 
+    // Las reseñas están en MongoDB y los usuarios en PostgreSQL
+    const users = await prisma.user.findMany({
+      where: { id: { in: result.map((review) => review.userId) } },
+      select: { id: true, name: true },
+    });
+    const authors = new Map(users.map((user) => [user.id, publicName(user.name)]));
+
     return {
       ok: true,
-      content: result,
+      content: result.map(({ userId, rating, comment }) => ({
+        userId,
+        rating,
+        comment,
+        author: authors.get(userId) ?? "Usuario eliminado",
+      })),
     };
   } catch (error) {
     console.log("Error al obtener las reviews del producto", error.message);
@@ -76,7 +97,10 @@ export const createReview = async (userId, productId, rating, comment) => {
     });
 
     if (!purchased) {
-      throw new CustomError("forbidden");
+      throw new CustomError(
+        "forbidden",
+        "Solo pueden opinar quienes han comprado este producto",
+      );
     }
 
     const result = await Review.create({ userId, productId, rating, comment });

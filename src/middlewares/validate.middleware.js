@@ -1,4 +1,5 @@
 import CustomError from "../utils/errors.utils.js";
+import { isPasswordLeaked } from "../utils/leakedPassword.utils.js";
 
 export const obligatory = (fields) => {
   return (req, res, next) => {
@@ -65,14 +66,28 @@ export const text = (maxLengths) => {
   };
 };
 
-export const register = (req, res, next) => {
-  if (req.body.password.length < 8) {
-    return next(
-      new CustomError("badInput", "La contraseña debe tener al menos 8 caracteres"),
-    );
-  }
+// Para contraseñas nuevas, al registrarse o al cambiarla
+export const newPassword = (field) => {
+  return async (req, res, next) => {
+    const password = req.body[field];
 
-  return next();
+    if (password.length < 8) {
+      return next(
+        new CustomError("badInput", "La contraseña debe tener al menos 8 caracteres"),
+      );
+    }
+
+    if (await isPasswordLeaked(password)) {
+      return next(
+        new CustomError(
+          "badInput",
+          "Esa contraseña aparece en listas de contraseñas filtradas, elige otra",
+        ),
+      );
+    }
+
+    return next();
+  };
 };
 
 export const removeEmptyMultipartFields = (req, res, next) => {

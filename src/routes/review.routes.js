@@ -2,6 +2,7 @@ import express from "express";
 import * as reviewController from "../controllers/review.controllers.js";
 import * as validate from "../middlewares/validate.middleware.js";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
+import { blockDemo } from "../middlewares/demo.middleware.js";
 
 const router = express.Router();
 
@@ -93,6 +94,7 @@ router.get("/", authMiddleware, reviewController.getReviewByUser);
 router.put(
   "/:productId",
   authMiddleware,
+  blockDemo,
   validate.necessaryOne(["rating", "comment"]),
   validate.text({ comment: 1000 }),
   reviewController.updateReview,
@@ -138,6 +140,6 @@ router.put(
  *       500:
  *         $ref: "#/components/responses/ServerError"
  */
-router.delete("/:productId", authMiddleware, reviewController.deleteReview);
+router.delete("/:productId", authMiddleware, blockDemo, reviewController.deleteReview);
 
 export default router;

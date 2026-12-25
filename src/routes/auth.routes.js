@@ -56,7 +56,7 @@ router.post(
   authLimiter,
   validate.obligatory(["email", "password", "name"]),
   validate.text({ email: 254, password: 1000, name: 60 }),
-  validate.register,
+  validate.newPassword("password"),
   authController.registerUser,
 );
 
@@ -130,6 +130,51 @@ router.post(
   loginLimiter,
   authController.loginUser,
 );
+
+/**
+ * @openapi
+ * /api/auth/demo:
+ *   get:
+ *     summary: Saber si la demo está disponible
+ *     description: Está activa cuando el servidor tiene configurada DEMO_USER_EMAIL.
+ *     tags:
+ *       - Auth
+ *     security: []
+ *     responses:
+ *       200:
+ *         description: Estado de la demo
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 ok:
+ *                   type: boolean
+ *                   example: true
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     enabled:
+ *                       type: boolean
+ *                       example: true
+ *   post:
+ *     summary: Entrar en la cuenta demo
+ *     description: >
+ *       Abre sesión en una cuenta de cliente compartida, sin contraseña.
+ *       Puede comprar, pero no cambiar la cuenta ni publicar reseñas.
+ *     tags:
+ *       - Auth
+ *     security: []
+ *     responses:
+ *       200:
+ *         description: Sesión iniciada. Se establece la cookie `token`.
+ *       404:
+ *         $ref: "#/components/responses/NotFoundError"
+ *       429:
+ *         $ref: "#/components/responses/TooManyRequests"
+ */
+router.get("/demo", authController.getDemoStatus);
+router.post("/demo", authConnectionLimiter, authLimiter, authController.loginDemo);
 
 /**
  * @openapi

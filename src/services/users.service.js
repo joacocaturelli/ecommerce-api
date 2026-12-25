@@ -1,5 +1,7 @@
+import bcrypt from "bcrypt";
 import prisma from "../config/prismaClient.js";
 import CustomError from "../utils/errors.utils.js";
+import { isDemoEmail } from "../utils/common.utils.js";
 
 export const getProfile = async ({ email }) => {
   try {
@@ -14,7 +16,7 @@ export const getProfile = async ({ email }) => {
 
     return {
       ok: true,
-      content: result,
+      content: { ...result, ...(isDemoEmail(email) && { isDemo: true }) },
     };
   } catch (error) {
     console.log("Error getting profile:", error.message);
@@ -78,6 +80,34 @@ export const updateUser = async (id, data) => {
       throw new CustomError("notFound");
     }
 
+    throw error;
+  }
+};
+
+// Devuelve ok: false si la contraseña actual no es correcta
+export const changePassword = async (id, currentPassword, newPassword) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id },
+      select: { password: true },
+    });
+
+    if (!user) {
+      throw new CustomError("notFound");
+    }
+
+    if (!(await bcrypt.compare(currentPassword, user.password))) {
+      return { ok: false };
+    }
+
+    await prisma.user.update({
+      where: { id },
+      data: { password: await bcrypt.hash(newPassword, 10) },
+    });
+
+    return { ok: true };
+  } catch (error) {
+    console.log("Error changing password:", error.message);
     throw error;
   }
 };
