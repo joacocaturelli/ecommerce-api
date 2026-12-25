@@ -12,7 +12,9 @@
   },
   "jest": {
     "testEnvironment": "node",
-    "setupFiles": ["./tests/helpers/env.js"]
+    "setupFiles": [
+      "./tests/helpers/env.js"
+    ]
   },
   "keywords": [],
   "author": "",
@@ -28,8 +30,8 @@
     "express-rate-limit": "8.5.2",
     "helmet": "8.2.0",
     "jsonwebtoken": "9.0.3",
-    "mongoose": "9.10.0",
-    "multer": "2.3.0",
+    "mongoose": "9.13.6",
+    "multer": "2.5.0",
     "prisma": "7.8.0",
     "stripe": "22.6.2",
     "swagger-jsdoc": "6.3.0",
