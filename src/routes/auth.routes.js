@@ -2,7 +2,7 @@ import express from "express";
 import * as authController from "../controllers/auth.controller.js";
 import * as validate from "../middlewares/validate.middleware.js";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
-import { authLimiter } from "../utils/common.utils.js";
+import { authLimiter, loginIpLimiter, loginLimiter } from "../utils/common.utils.js";
 
 const router = express.Router();
 
@@ -48,6 +48,7 @@ router.post(
   "/register",
   authLimiter,
   validate.obligatory(["email", "password", "name"]),
+  validate.text({ email: 254, password: 1000, name: 60 }),
   validate.register,
   authController.registerUser,
 );
@@ -87,9 +88,24 @@ router.post(
  *                   type: boolean
  *                   example: true
  *                 data:
- *                   type: string
- *                   example: "Welcome"
- *       403:
+ *                   type: object
+ *                   properties:
+ *                     user:
+ *                       type: object
+ *                       properties:
+ *                         id:
+ *                           type: string
+ *                           example: "550e8400-e29b-41d4-a716-446655440000"
+ *                         name:
+ *                           type: string
+ *                           example: "Ana"
+ *                         email:
+ *                           type: string
+ *                           example: "ana@example.com"
+ *                         role:
+ *                           type: string
+ *                           example: "USER"
+ *       401:
  *         $ref: "#/components/responses/WrongCredentialsError"
  *       400:
  *         $ref: "#/components/responses/BadInputError"
@@ -100,8 +116,10 @@ router.post(
  */
 router.post(
   "/login",
-  authLimiter,
   validate.obligatory(["email", "password"]),
+  validate.text({ email: 254, password: 1000 }),
+  loginIpLimiter,
+  loginLimiter,
   authController.loginUser,
 );
 

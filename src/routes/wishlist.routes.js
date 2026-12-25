@@ -1,5 +1,6 @@
 import express from "express";
 import * as wishListController from "../controllers/wishlist.controller.js";
+import * as validate from "../middlewares/validate.middleware.js";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
 
 const router = express.Router();
@@ -88,7 +89,13 @@ router.get("/", authMiddleware, wishListController.getWishlistByUser);
  *       500:
  *         $ref: "#/components/responses/ServerError"
  */
-router.post("/items", authMiddleware, wishListController.addToWishlist);
+router.post(
+  "/items",
+  authMiddleware,
+  validate.obligatory(["productId"]),
+  validate.text({ productId: 100 }),
+  wishListController.addToWishlist,
+);
 
 /**
  * @openapi
@@ -133,6 +140,12 @@ router.post("/items", authMiddleware, wishListController.addToWishlist);
  *       500:
  *         $ref: "#/components/responses/ServerError"
  */
-router.delete("/items", authMiddleware, wishListController.removeFromWishlist);
+router.delete(
+  "/items",
+  authMiddleware,
+  validate.obligatory(["productId"]),
+  validate.text({ productId: 100 }),
+  wishListController.removeFromWishlist,
+);
 
 export default router;

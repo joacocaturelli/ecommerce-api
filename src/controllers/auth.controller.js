@@ -33,11 +33,14 @@ export const loginUser = async (req, res, next) => {
       password,
     });
 
-    res.cookie("token", result.content.token, cookieOptions);
+    const { token, user } = result.content;
+
+    // El token solo viaja en la cookie HTTP-only, donde JavaScript no puede leerlo
+    res.cookie("token", token, cookieOptions);
 
     return res.json({
       ok: true,
-      data: result.content,
+      data: { user },
     });
   } catch (error) {
     return next(error);

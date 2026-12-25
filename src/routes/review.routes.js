@@ -94,6 +94,7 @@ router.put(
   "/:productId",
   authMiddleware,
   validate.necessaryOne(["rating", "comment"]),
+  validate.text({ comment: 1000 }),
   reviewController.updateReview,
 );
 

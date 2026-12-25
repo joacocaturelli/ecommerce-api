@@ -1,4 +1,5 @@
 import multer from "multer";
+import CustomError from "../utils/errors.utils.js";
 
 const storage = multer.memoryStorage();
 
@@ -13,7 +14,7 @@ const upload = multer({
     if (allowedTypes.includes(file.mimetype)) {
       cb(null, true);
     } else {
-      cb(new Error("Only JPEG, PNG and WebP images are allowed"));
+      cb(new CustomError("badInput", "La imagen debe ser JPEG, PNG o WebP"));
     }
   },
 });

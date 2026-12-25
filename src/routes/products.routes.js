@@ -2,11 +2,22 @@ import express from "express";
 import upload from "../config/multer.js";
 import * as productsController from "../controllers/products.controller.js";
 import * as validate from "../middlewares/validate.middleware.js";
-import { authMiddleware } from "../middlewares/auth.middleware.js";
+import { authMiddleware, optionalAuth } from "../middlewares/auth.middleware.js";
 import { requiredRole } from "../middlewares/requireRole.middleware.js";
 import { getReviewByProduct, createReviewByProduct } from "../controllers/review.controllers.js";
 
 const router = express.Router();
+
+// El catálogo es público, pero los productos desactivados solo los ve un ADMIN
+const adminIfInactive = (req, res, next) => {
+  if (req.query.includeInactive !== "true") {
+    return next();
+  }
+
+  return authMiddleware(req, res, (error) =>
+    error ? next(error) : requiredRole(req, res, next),
+  );
+};
 
 /**
  * @openapi
@@ -15,9 +26,17 @@ const router = express.Router();
  *     summary: Obtener todos los productos
  *     description: >
  *       Devuelve un array con todos los productos activos y disponibles.
+ *       Con `includeInactive=true` incluye también los desactivados y requiere ser ADMIN.
  *     tags:
  *       - Products
  *     security: []
+ *     parameters:
+ *       - in: query
+ *         name: includeInactive
+ *         description: Incluir los productos desactivados (solo ADMIN)
+ *         schema:
+ *           type: boolean
+ *           default: false
  *     responses:
  *       200:
  *         description: Lista de productos obtenida correctamente
@@ -33,16 +52,21 @@ const router = express.Router();
  *                   type: array
  *                   items:
  *                     $ref: "#/components/schemas/Product"
+ *       401:
+ *         $ref: "#/components/responses/NoTokenError"
+ *       403:
+ *         $ref: "#/components/responses/UnauthorizedError"
  *       500:
  *         $ref: "#/components/responses/ServerError"
  */
-router.get("/", productsController.getProducts);
+router.get("/", adminIfInactive, productsController.getProducts);
 
 /**
  * @openapi
  * /api/products/{id}:
  *   get:
  *     summary: Obtener un producto por ID
+ *     description: Un producto desactivado devuelve 404, salvo a un ADMIN.
  *     tags:
  *       - Products
  *     security: []
@@ -72,7 +96,7 @@ router.get("/", productsController.getProducts);
  *       500:
  *         $ref: "#/components/responses/ServerError"
  */
-router.get("/:id", productsController.getProduct);
+router.get("/:id", optionalAuth, productsController.getProduct);
 
 /**
  * @openapi
@@ -165,7 +189,12 @@ router.get("/:productId/reviews", getReviewByProduct);
  *       500:
  *         $ref: "#/components/responses/ServerError"
  */
-router.post("/:productId/reviews", authMiddleware, createReviewByProduct);
+router.post(
+  "/:productId/reviews",
+  authMiddleware,
+  validate.text({ comment: 1000 }),
+  createReviewByProduct,
+);
 
 /**
  * @openapi
@@ -232,6 +261,7 @@ router.post(
   requiredRole,
   upload.single("imageUrl"),
   validate.obligatory(["name", "price"]),
+  validate.text({ name: 120, description: 2000 }),
   productsController.createOneProduct,
 );
 
@@ -294,6 +324,7 @@ router.put(
   upload.single("imageUrl"),
   validate.removeEmptyMultipartFields,
   validate.necessaryOne(["name", "description", "price", "stock"], { file: true }),
+  validate.text({ name: 120, description: 2000 }),
   productsController.updateOneProduct,
 );
 

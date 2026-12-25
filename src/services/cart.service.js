@@ -1,6 +1,7 @@
 import prisma from "../config/prismaClient.js";
 import CustomError from "../utils/errors.utils.js";
-import { createCheckoutSession } from "./stripe.service.js";
+import { closeCheckoutSession, createCheckoutSession } from "./stripe.service.js";
+import { lockCart } from "../utils/locks.utils.js";
 import { Prisma } from "@prisma/client";
 import { env } from "../config/env.js";
 
@@ -89,7 +90,10 @@ export const addItem = async (userId, productId, quantity = 1) => {
     const finalQuantity = existingItem ? existingItem.quantity + quantity : quantity;
 
     if (product.stock < finalQuantity) {
-      throw new CustomError("badInput");
+      throw new CustomError(
+        "badInput",
+        `No hay stock suficiente. Unidades disponibles: ${product.stock}`,
+      );
     }
 
     // Si existe el producto en el carrito y la cantidad
@@ -154,64 +158,73 @@ export const checkOut = async (userId) => {
   try {
     let order; // Declaramos la variable
 
+    // Si ya habia una sesion de pago abierta para este carrito la cerramos
+    // antes de crear otra, para que no se pueda pagar dos veces
+    const previousOrder = await prisma.order.findFirst({
+      where: {
+        userId,
+        status: "PENDING",
+        stripeSessionId: { not: null },
+        cart: { status: "ACTIVE" },
+      },
+    });
+    const closedSessionId = previousOrder?.stripeSessionId ?? null;
+
+    if (closedSessionId) {
+      await closeCheckoutSession(closedSessionId);
+    }
+
     // Creamos la orden usando $transaction para que si una de las peticiones a la DB falla
     // o si lanzamos una excepcion, se haga un rollback cancelando todas las peticiones
     await prisma.$transaction(async (tx) => {
       // Buscamos el carrito activo del usuario
-      const cart = await tx.cart.findFirst({
+      const activeCart = await tx.cart.findFirst({
         where: {
           userId,
           status: "ACTIVE",
         },
-        include: { items: true },
       });
 
-      if (!cart) {
+      if (!activeCart) {
         throw new CustomError("notFound");
+      }
+
+      await lockCart(tx, activeCart.id);
+
+      // Lo leemos de nuevo: pudo cambiar mientras esperabamos el bloqueo
+      const cart = await tx.cart.findUnique({
+        where: { id: activeCart.id },
+        include: { items: { include: { product: true } } },
+      });
+
+      if (cart.status !== "ACTIVE") {
+        throw new CustomError("alreadyPaid");
       }
 
       if (cart.items.length === 0) {
         throw new CustomError("badInput");
       }
 
-      // Obtenemos los ids de los productos
-      const productIds = cart.items.map((item) => item.productId);
-
-      // Buscamos esos productos con sus ids
-      const products = await tx.product.findMany({
-        where: {
-          id: { in: productIds },
-        },
-      });
-
-      // Creamos un map para acceder rapidamente a cada producto
-      const productsMap = Object.fromEntries(products.map((product) => [product.id, product]));
-
       // Calculamos el total actual del carrito
-      const total = cart.items.reduce((sum, item) => {
-        const product = productsMap[item.productId];
+      const total = cart.items.reduce(
+        (sum, { product, quantity }) => sum.plus(product.price.times(quantity)), // La forma recomendada por Prisma para decimales
+        new Prisma.Decimal(0),
+      );
 
-        if (!product) {
-          throw new CustomError("notFound");
-        }
-
-        return sum.plus(product.price.times(item.quantity)); // La forma recomendada por Prisma para decimales
-      }, new Prisma.Decimal(0));
-
-      // Comprobamos el stock actual
-      for (const item of cart.items) {
-        const product = productsMap[item.productId];
-
-        if (!product) {
-          throw new CustomError("notFound");
-        }
-
+      // Comprobamos que todo se pueda comprar y, si no, decimos qué producto falla
+      for (const { product, quantity } of cart.items) {
         if (!product.isActive) {
-          throw new CustomError("notFound");
+          throw new CustomError(
+            "unavailable",
+            `"${product.name}" ya no está disponible. Quítalo del carrito para continuar`,
+          );
         }
 
-        if (product.stock < item.quantity) {
-          throw new CustomError("badInput");
+        if (product.stock < quantity) {
+          throw new CustomError(
+            "unavailable",
+            `No hay stock suficiente de "${product.name}". Unidades disponibles: ${product.stock}`,
+          );
         }
       }
 
@@ -223,6 +236,11 @@ export const checkOut = async (userId) => {
           status: "PENDING",
         },
       });
+
+      // Otro checkout simultaneo ya abrio una sesion que nosotros no hemos cerrado
+      if (pendingOrder?.stripeSessionId && pendingOrder.stripeSessionId !== closedSessionId) {
+        throw new CustomError("checkoutInProgress");
+      }
 
       if (pendingOrder) {
         // Si existe reutilizamos la orden pendiente
@@ -257,16 +275,14 @@ export const checkOut = async (userId) => {
       }
 
       // Creamos el snapshot actual de los productos
-      for (const item of cart.items) {
-        const product = productsMap[item.productId];
-
+      for (const { product, quantity } of cart.items) {
         // Guardamos el historial: que se compro, cuanto y a que precio
         await tx.orderItem.create({
           data: {
             orderId: order.id,
             productId: product.id,
             productName: product.name,
-            quantity: item.quantity,
+            quantity,
             price: product.price,
           },
         });
@@ -302,15 +318,24 @@ export const checkOut = async (userId) => {
       throw new CustomError("badError");
     }
 
-    //Guardamos el ID de la sesion de Stripe
-    await prisma.order.update({
+    // Guardamos el ID de la sesion de Stripe solo si la orden sigue como la dejamos
+    const saved = await prisma.order.updateMany({
       where: {
         id: order.id,
+        status: "PENDING",
+        stripeSessionId: null,
+        updatedAt: order.updatedAt,
       },
       data: {
         stripeSessionId: stripeResult.content.id,
       },
     });
+
+    // Si otro checkout la ha cambiado mientras tanto, esta sesion ya no vale
+    if (saved.count === 0) {
+      await closeCheckoutSession(stripeResult.content.id);
+      throw new CustomError("checkoutInProgress");
+    }
 
     // Obtenemos de nuevo la orden actualizada con el ID de Stripe
     const finalOrder = await prisma.order.findUnique({

@@ -31,6 +31,11 @@ export const getProduct = async (req, res, next) => {
 
     const result = await productsService.getProductById(id);
 
+    // Un producto desactivado solo lo puede ver un ADMIN, que lo necesita para editarlo
+    if (!result.content.isActive && res.locals.role !== "ADMIN") {
+      throw new CustomError("notFound");
+    }
+
     return res.json({
       ok: true,
       data: result.content,

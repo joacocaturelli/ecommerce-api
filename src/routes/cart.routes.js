@@ -127,7 +127,13 @@ router.get("/:cartId", authMiddleware, cartController.getCartById);
  *       500:
  *         $ref: "#/components/responses/ServerError"
  */
-router.post("/items", authMiddleware, validate.obligatory(["productId"]), cartController.addItem);
+router.post(
+  "/items",
+  authMiddleware,
+  validate.obligatory(["productId"]),
+  validate.text({ productId: 100 }),
+  cartController.addItem,
+);
 
 /**
  * @openapi
@@ -180,6 +186,7 @@ router.delete(
   "/items",
   authMiddleware,
   validate.obligatory(["productId"]),
+  validate.text({ productId: 100 }),
   cartController.removeItem,
 );
 
@@ -217,6 +224,8 @@ router.delete(
  *         $ref: "#/components/responses/NoTokenError"
  *       400:
  *         $ref: "#/components/responses/BadInputError"
+ *       409:
+ *         description: El carrito ya está pagado, hay otro checkout en curso o un producto ya no está disponible.
  *       500:
  *         $ref: "#/components/responses/ServerError"
  */
