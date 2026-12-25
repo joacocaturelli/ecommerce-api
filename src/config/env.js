@@ -26,7 +26,6 @@ const REQUIRED_VARS = [
   "STRIPE_PUBLIC_KEY",
   "STRIPE_WEBHOOK_SECRET",
   "FRONTEND_URL",
-  "DEMO_USER_EMAIL",
 ];
 
 const errors = [];
@@ -91,5 +90,6 @@ export const env = {
   STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
   STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
   FRONTEND_URL: process.env.FRONTEND_URL,
+  // Opcional: sin ella no se ofrece "Entrar como demo"
   DEMO_USER_EMAIL: process.env.DEMO_USER_EMAIL?.trim().toLowerCase() || undefined,
 };
