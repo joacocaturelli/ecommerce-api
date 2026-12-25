@@ -52,6 +52,23 @@ app.use((req, res, next) => {
 // Esto es necesario para que el rate limiter funcione correctamente
 // cuando la app está detrás de un proxy como Render, Nginx, etc.
 app.set("trust proxy", 1);
+
+// TEMPORAL: muestra la cadena de proxies para ajustar "trust proxy".
+// Solo registra las peticiones que envían la cabecera X-Debug-Ip.
+app.use((req, res, next) => {
+  if (req.get("x-debug-ip")) {
+    console.log("DEBUG-IP", JSON.stringify({
+      ip: req.ip,
+      socket: req.socket.remoteAddress,
+      forwardedFor: req.get("x-forwarded-for"),
+      cloudflare: req.get("cf-connecting-ip"),
+      netlify: req.get("x-nf-client-connection-ip"),
+    }));
+  }
+
+  return next();
+});
+
 app.use(limiter);
 
 app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
