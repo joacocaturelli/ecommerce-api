@@ -119,6 +119,9 @@ Se utilizan dos bases de datos según el tipo de información:
 - Cookies HTTP-only.
 - Autorización basada en roles.
 - Protección de rutas.
+- Cambio de nombre y de contraseña por el propio usuario.
+- Rechazo de contraseñas filtradas con Have I Been Pwned: solo se envían los 5 primeros caracteres de su huella.
+- Cuenta demo opcional para probar la tienda sin registrarse (`DEMO_USER_EMAIL`).
 
 ### Productos
 

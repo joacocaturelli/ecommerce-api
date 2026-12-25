@@ -3,6 +3,7 @@ import upload from "../config/multer.js";
 import * as productsController from "../controllers/products.controller.js";
 import * as validate from "../middlewares/validate.middleware.js";
 import { authMiddleware, optionalAuth } from "../middlewares/auth.middleware.js";
+import { blockDemo } from "../middlewares/demo.middleware.js";
 import { requiredRole } from "../middlewares/requireRole.middleware.js";
 import { getReviewByProduct, createReviewByProduct } from "../controllers/review.controllers.js";
 
@@ -192,6 +193,7 @@ router.get("/:productId/reviews", getReviewByProduct);
 router.post(
   "/:productId/reviews",
   authMiddleware,
+  blockDemo,
   validate.text({ comment: 1000 }),
   createReviewByProduct,
 );

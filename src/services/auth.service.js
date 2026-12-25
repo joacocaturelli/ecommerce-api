@@ -3,6 +3,13 @@ import jwt from "jsonwebtoken";
 import prisma from "../config/prismaClient.js";
 import CustomError from "../utils/errors.utils.js";
 import { env } from "../config/env.js";
+import { isDemoEmail } from "../utils/common.utils.js";
+
+// Datos públicos del usuario y su token de 1 hora
+const createSession = ({ id, name, email, role }) => ({
+  token: jwt.sign({ id, name, email, role }, env.JWT_SECRET, { expiresIn: "1h" }),
+  user: { id, name, email, role, ...(isDemoEmail(email) && { isDemo: true }) },
+});
 
 // Registrar un nuevo usuario
 export const registerUser = async ({ password, email, name }) => {
@@ -53,33 +60,34 @@ export const loginUser = async ({ email, password }) => {
       throw new CustomError("wrongCredentials");
     }
 
-    const token = jwt.sign(
-      {
-        id: user.id,
-        name: user.name,
-        email,
-        role: user.role,
-      },
-      env.JWT_SECRET,
-      { expiresIn: "1h" },
-    ); // Si es valida generamos el token
-
-    const userData = {
-      id: user.id,
-      name: user.name,
-      email,
-      role: user.role,
-    };
-
     return {
       ok: true,
-      content: {
-        token: token,
-        user: userData,
-      },
+      content: createSession({ ...user, email }),
     };
   } catch (error) {
     console.log("Error logging user", error.message);
+    throw error;
+  }
+};
+
+// Entrar en la cuenta demo sin contraseña
+export const loginDemo = async () => {
+  try {
+    const user =
+      env.DEMO_USER_EMAIL &&
+      (await prisma.user.findUnique({ where: { email: env.DEMO_USER_EMAIL } }));
+
+    // Aunque se configure mal, nunca abrimos una cuenta de administrador
+    if (!user || user.role !== "USER") {
+      throw new CustomError("notFound", "La demo no está disponible");
+    }
+
+    return {
+      ok: true,
+      content: createSession(user),
+    };
+  } catch (error) {
+    console.log("Error logging demo user", error.message);
     throw error;
   }
 };

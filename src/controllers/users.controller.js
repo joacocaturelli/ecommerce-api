@@ -16,6 +16,51 @@ export const getProfile = async (req, res, next) => {
   }
 };
 
+export const updateMyName = async (req, res, next) => {
+  try {
+    const name = req.body.name.trim();
+
+    if (!name) {
+      throw new CustomError("badInput", "El nombre no puede estar vacío");
+    }
+
+    const result = await usersService.updateUser(res.locals.id, { name });
+
+    return res.json({
+      ok: true,
+      data: result.content,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const updateMyPassword = async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    if (currentPassword === newPassword) {
+      throw new CustomError("badInput", "La contraseña nueva debe ser distinta de la actual");
+    }
+
+    const result = await usersService.changePassword(res.locals.id, currentPassword, newPassword);
+
+    if (!result.ok) {
+      res.locals.wrongPassword = true; // Lo cuenta passwordLimiter
+
+      // Es un 400 porque la web entiende cualquier 401 como sesión caducada
+      throw new CustomError("badInput", "La contraseña actual no es correcta");
+    }
+
+    return res.json({
+      ok: true,
+      data: "Contraseña actualizada",
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const getUsers = async (req, res, next) => {
   try {
     const result = await usersService.getUsers();

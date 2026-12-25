@@ -14,6 +14,11 @@ jest.unstable_mockModule("../src/config/cloudinary.js", () => ({
   },
 }));
 
+// Los tests no salen a internet a consultar contraseñas filtradas
+jest.unstable_mockModule("../src/utils/leakedPassword.utils.js", () => ({
+  isPasswordLeaked: async () => false,
+}));
+
 let database;
 let prisma;
 let server;
