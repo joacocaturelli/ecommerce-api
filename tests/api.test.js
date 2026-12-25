@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, jest, test } from "@jest/globals";
+import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { startDatabase } from "./helpers/database.js";
 
@@ -263,5 +264,80 @@ describe("validación de tipos y longitud", () => {
     expect(
       (await request("PUT", `/api/products/${product.id}`, { as: admin, body })).status,
     ).toBe(400);
+  });
+});
+
+describe("sesión", () => {
+  const login = async () => {
+    const password = "una-clave-larga";
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { password: await bcrypt.hash(password, 4) },
+    });
+
+    return fetch(`${baseUrl}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Forwarded-For": "203.0.113.250" },
+      body: JSON.stringify({ email: user.email, password }),
+    });
+  };
+
+  test("el login devuelve el usuario y deja el token solo en la cookie", async () => {
+    const response = await login();
+    const [cookie] = response.headers.getSetCookie();
+    const { data } = await response.json();
+
+    expect(data).toEqual({
+      user: { id: user.id, name: user.name, email: user.email, role: "USER" },
+    });
+    expect(cookie).toMatch(/^token=ey.+HttpOnly/);
+
+    const profile = await fetch(`${baseUrl}/api/users/me`, {
+      headers: { Cookie: cookie.split(";")[0] },
+    });
+    expect(profile.status).toBe(200);
+  });
+});
+
+describe("productos desactivados", () => {
+  let inactive;
+
+  beforeEach(async () => {
+    inactive = await prisma.product.create({
+      data: { name: "Oculto", price: "5", stock: 1, isActive: false },
+    });
+  });
+
+  test("el catálogo es público y no los incluye", async () => {
+    for (const path of ["/api/products", "/api/products?includeInactive=false"]) {
+      const response = await request("GET", path);
+
+      expect(response.status).toBe(200);
+      expect(response.data.map(({ id }) => id)).toEqual([product.id]);
+    }
+  });
+
+  test("solo un administrador puede listarlos", async () => {
+    const path = "/api/products?includeInactive=true";
+
+    expect((await request("GET", path)).status).toBe(401);
+    expect((await request("GET", path, { as: user })).status).toBe(403);
+    expect((await request("GET", path, { as: admin })).data).toHaveLength(2);
+  });
+
+  test("solo un administrador puede abrirlos", async () => {
+    const path = `/api/products/${inactive.id}`;
+
+    expect((await request("GET", path)).status).toBe(404);
+    expect((await request("GET", path, { as: user })).status).toBe(404);
+    expect((await request("GET", path, { as: admin })).data.id).toBe(inactive.id);
+  });
+
+  test("la ficha de un producto activo se abre aunque la sesión no sea válida", async () => {
+    const response = await request("GET", `/api/products/${product.id}`, {
+      headers: { Cookie: "token=caducado" },
+    });
+
+    expect(response.status).toBe(200);
   });
 });

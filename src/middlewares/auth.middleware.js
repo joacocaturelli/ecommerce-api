@@ -2,6 +2,21 @@ import jwt from "jsonwebtoken";
 import CustomError from "../utils/errors.utils.js";
 import { env } from "../config/env.js";
 
+// Para rutas públicas que muestran algo más a ciertos usuarios:
+// lee la sesión si es válida y, si no, continúa como visitante
+export const optionalAuth = (req, res, next) => {
+  try {
+    const { id, role } = jwt.verify(req.cookies.token, env.JWT_SECRET);
+
+    res.locals.id = id;
+    res.locals.role = role;
+  } catch {
+    // Sin sesión válida: visitante
+  }
+
+  return next();
+};
+
 export const authMiddleware = (req, res, next) => {
   const token = req.cookies.token;
 
