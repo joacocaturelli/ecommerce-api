@@ -20,7 +20,7 @@ import { stripeWebhook } from "./controllers/stripe.controller.js";
 import CustomError from "./utils/errors.utils.js";
 import errorHandler from "./middlewares/errorHandler.middleware.js";
 import { env } from "./config/env.js";
-import { limiter } from "./utils/common.utils.js";
+import { connectionLimiter, limiter } from "./utils/common.utils.js";
 
 const app = express();
 
@@ -48,28 +48,11 @@ app.use((req, res, next) => {
   return next();
 });
 
-// 🔑 IMPORTANTE: Configurar Express para confiar en el proxy (Render)
-// Esto es necesario para que el rate limiter funcione correctamente
-// cuando la app está detrás de un proxy como Render, Nginx, etc.
-app.set("trust proxy", 1);
-
-// TEMPORAL: muestra la cadena de proxies para ajustar "trust proxy".
-// Solo registra las peticiones que envían la cabecera X-Debug-Ip.
-app.use((req, res, next) => {
-  if (req.get("x-debug-ip")) {
-    console.log("DEBUG-IP", JSON.stringify({
-      ip: req.ip,
-      socket: req.socket.remoteAddress,
-      forwardedFor: req.get("x-forwarded-for"),
-      cloudflare: req.get("cf-connecting-ip"),
-      netlify: req.get("x-nf-client-connection-ip"),
-    }));
-  }
-
-  return next();
-});
-
-app.use(limiter);
+// 🔑 IMPORTANTE: Render recibe las peticiones a través de 3 proxies (Cloudflare,
+// su red interna y el del propio servicio). Con este valor, req.ip es la IP de
+// quien se conecta a Render: el visitante, o Netlify si llega desde la web.
+app.set("trust proxy", 3);
+app.use(connectionLimiter, limiter);
 
 app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
