@@ -5,12 +5,18 @@ import { lockCart } from "../utils/locks.utils.js";
 import { Prisma } from "@prisma/client";
 import { env } from "../config/env.js";
 
+// Orden fijo: sin él, un producto cambia de sitio al modificar su cantidad
+const cartItems = {
+  include: { product: true },
+  orderBy: [{ product: { name: "asc" } }, { id: "asc" }],
+};
+
 // Obtenemos el carrito active del user y si no tiene se lo creamos
 export const getCart = async (userId) => {
   try {
     let result = await prisma.cart.findFirst({
       where: { userId, status: "ACTIVE" },
-      include: { items: { include: { product: true } } },
+      include: { items: cartItems },
     });
 
     if (!result) {
@@ -35,7 +41,7 @@ export const getCartById = async (cartId, userId) => {
   try {
     let result = await prisma.cart.findUnique({
       where: { id: cartId },
-      include: { items: { include: { product: true } } },
+      include: { items: cartItems },
     });
 
     if (!result) {
@@ -121,6 +127,42 @@ export const addItem = async (userId, productId, quantity = 1) => {
     };
   } catch (error) {
     console.log("Error adding item to cart:", error.message);
+    throw error;
+  }
+};
+
+// Fijar la cantidad de un producto que ya está en el carrito
+export const updateItem = async (userId, productId, quantity) => {
+  try {
+    const { content: cart } = await getCart(userId);
+    const item = cart.items.find((cartItem) => cartItem.productId === productId);
+
+    if (!item || !item.product.isActive) {
+      throw new CustomError("notFound");
+    }
+
+    if (item.product.stock < quantity) {
+      throw new CustomError(
+        "badInput",
+        `No hay stock suficiente. Unidades disponibles: ${item.product.stock}`,
+      );
+    }
+
+    return {
+      ok: true,
+      content: await prisma.cartItem.update({
+        where: { id: item.id },
+        data: { quantity },
+      }),
+    };
+  } catch (error) {
+    console.log("Error updating cart item:", error.message);
+
+    // Se ha eliminado del carrito mientras tanto
+    if (error.code === "P2025") {
+      throw new CustomError("notFound");
+    }
+
     throw error;
   }
 };

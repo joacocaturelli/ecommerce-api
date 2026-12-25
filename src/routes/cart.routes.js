@@ -138,6 +138,66 @@ router.post(
 /**
  * @openapi
  * /api/cart/items:
+ *   put:
+ *     summary: Cambiar la cantidad de un producto del carrito
+ *     description: >
+ *       Fija la cantidad indicada en lugar de sumarla a la existente.
+ *       El producto debe estar en el carrito y seguir a la venta.
+ *       Devuelve el CartItem actualizado.
+ *     tags:
+ *       - Cart
+ *     security:
+ *       - cookieAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: ["productId", "quantity"]
+ *             properties:
+ *               productId:
+ *                 type: string
+ *                 example: "550e8400-e29b-41d4-a716-446655440000"
+ *                 description: ID del producto
+ *               quantity:
+ *                 type: integer
+ *                 minimum: 1
+ *                 example: 3
+ *                 description: Cantidad final, sin superar el stock
+ *     responses:
+ *       200:
+ *         description: Cantidad actualizada correctamente
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 ok:
+ *                   type: boolean
+ *                   example: true
+ *                 data:
+ *                   $ref: "#/components/schemas/CartItem"
+ *       400:
+ *         $ref: "#/components/responses/BadInputError"
+ *       401:
+ *         $ref: "#/components/responses/NoTokenError"
+ *       404:
+ *         $ref: "#/components/responses/NotFoundError"
+ *       500:
+ *         $ref: "#/components/responses/ServerError"
+ */
+router.put(
+  "/items",
+  authMiddleware,
+  validate.obligatory(["productId"]),
+  validate.text({ productId: 100 }),
+  cartController.updateItem,
+);
+
+/**
+ * @openapi
+ * /api/cart/items:
  *   delete:
  *     summary: Eliminar un producto del carrito
  *     description: >

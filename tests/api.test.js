@@ -108,6 +108,66 @@ describe("carrito", () => {
     expect(response.error).toContain("5");
   });
 
+  describe("cambiar la cantidad", () => {
+    const setQuantity = (body, as = user) => request("PUT", "/api/cart/items", { as, body });
+
+    test("fija la cantidad en lugar de sumarla", async () => {
+      await addToCart({ productId: product.id, quantity: 2 });
+
+      const response = await setQuantity({ productId: product.id, quantity: 4 });
+
+      expect(response.status).toBe(200);
+      expect(response.data.quantity).toBe(4);
+      expect((await prisma.cartItem.findFirst()).quantity).toBe(4);
+    });
+
+    test.each([0, -1, 1.5, "dos", null, undefined])("rechaza la cantidad %p", async (quantity) => {
+      await addToCart({ productId: product.id, quantity: 2 });
+
+      expect((await setQuantity({ productId: product.id, quantity })).status).toBe(400);
+      expect((await prisma.cartItem.findFirst()).quantity).toBe(2);
+    });
+
+    test("no supera el stock y dice cuántas unidades quedan", async () => {
+      await addToCart({ productId: product.id });
+
+      const response = await setQuantity({ productId: product.id, quantity: 6 });
+
+      expect(response.status).toBe(400);
+      expect(response.error).toContain("5");
+    });
+
+    test("responde 404 si el producto no está en el carrito o ya no está a la venta", async () => {
+      expect((await setQuantity({ productId: product.id, quantity: 1 })).status).toBe(404);
+
+      await addToCart({ productId: product.id });
+      await prisma.product.update({ where: { id: product.id }, data: { isActive: false } });
+      expect((await setQuantity({ productId: product.id, quantity: 2 })).status).toBe(404);
+    });
+
+    test("no toca el carrito de otro usuario", async () => {
+      await addToCart({ productId: product.id });
+
+      expect((await setQuantity({ productId: product.id, quantity: 3 }, admin)).status).toBe(404);
+      expect((await prisma.cartItem.findFirst()).quantity).toBe(1);
+    });
+
+    test("exige iniciar sesión", async () => {
+      expect((await setQuantity({ productId: product.id, quantity: 1 }, null)).status).toBe(401);
+    });
+
+    test("el carrito tiene un orden fijo, por nombre", async () => {
+      const second = await prisma.product.create({ data: { name: "Vaso", price: "3", stock: 5 } });
+      await addToCart({ productId: second.id });
+      await addToCart({ productId: product.id });
+      await setQuantity({ productId: second.id, quantity: 2 });
+
+      const cart = await request("GET", "/api/cart", { as: user });
+
+      expect(cart.data.items.map((item) => item.product.name)).toEqual(["Taza", "Vaso"]);
+    });
+  });
+
   test("el checkout dice qué producto ya no está disponible y se puede quitar", async () => {
     await addToCart({ productId: product.id });
     await prisma.product.update({ where: { id: product.id }, data: { isActive: false } });
