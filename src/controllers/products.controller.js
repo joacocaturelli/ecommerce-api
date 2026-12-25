@@ -49,7 +49,7 @@ export const getProduct = async (req, res, next) => {
 export const createOneProduct = async (req, res, next) => {
   try {
     // Obtenemos todos los elementos del body pasados por el usuario
-    const { name, description, price, stock } = req.body;
+    const { name, description, price, stock, category } = req.body;
 
     // Comprobamos que price y stock sean validos
     const priceResult = needNumber(price);
@@ -76,6 +76,7 @@ export const createOneProduct = async (req, res, next) => {
         description,
         price: priceResult.content,
         stock: validateStock,
+        category,
       },
       req.file, // si hay un archivo para la imagen lo pasa, si no es undefined
     );
@@ -95,7 +96,7 @@ export const updateOneProduct = async (req, res, next) => {
     const { id } = req.params;
 
     // Obtenemos todos los elementos del body pasados por el usuario
-    const { name, description, price, stock } = req.body;
+    const { name, description, price, stock, category } = req.body;
 
     let validatePrice;
 
@@ -130,6 +131,7 @@ export const updateOneProduct = async (req, res, next) => {
       ...(description !== undefined && { description }),
       ...(price !== undefined && { price: validatePrice }),
       ...(stock !== undefined && { stock: validateStock }),
+      ...(category !== undefined && { category }),
     };
 
     const result = await productsService.updateProduct(

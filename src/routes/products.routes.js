@@ -232,6 +232,8 @@ router.post(
  *               stock:
  *                 type: integer
  *                 example: 10
+ *               category:
+ *                 $ref: "#/components/schemas/Category"
  *               imageUrl:
  *                 type: string
  *                 format: binary
@@ -264,6 +266,7 @@ router.post(
   upload.single("imageUrl"),
   validate.obligatory(["name", "price"]),
   validate.text({ name: 120, description: 2000 }),
+  validate.category,
   productsController.createOneProduct,
 );
 
@@ -325,8 +328,9 @@ router.put(
   requiredRole,
   upload.single("imageUrl"),
   validate.removeEmptyMultipartFields,
-  validate.necessaryOne(["name", "description", "price", "stock"], { file: true }),
+  validate.necessaryOne(["name", "description", "price", "stock", "category"], { file: true }),
   validate.text({ name: 120, description: 2000 }),
+  validate.category,
   productsController.updateOneProduct,
 );
 

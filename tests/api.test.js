@@ -270,6 +270,43 @@ describe("imágenes", () => {
   });
 });
 
+describe("categoría de los productos", () => {
+  const create = (category) =>
+    request("POST", "/api/products", {
+      as: admin,
+      body: { name: "Gorra", price: "10", ...(category !== undefined && { category }) },
+    });
+  const update = (body) =>
+    request("PUT", `/api/products/${product.id}`, { as: admin, body });
+
+  test("se guarda al crear y aparece en el catálogo", async () => {
+    const response = await create("ACCESSORIES");
+
+    expect(response.status).toBe(201);
+    expect(response.data.category).toBe("ACCESSORIES");
+
+    const { data } = await request("GET", "/api/products");
+    expect(data.find(({ id }) => id === response.data.id).category).toBe("ACCESSORIES");
+  });
+
+  test("es opcional", async () => {
+    expect((await create()).data.category).toBeNull();
+  });
+
+  test("se puede cambiar sola, y editar otro campo no la borra", async () => {
+    expect((await update({ category: "PANTS" })).data.category).toBe("PANTS");
+    expect((await update({ price: "12" })).data.category).toBe("PANTS");
+  });
+
+  test.each([["INVENTADA"], ["pants"], [["PANTS"]], ["toString"], [5]])(
+    "rechaza %p con un 400",
+    async (category) => {
+      expect((await create(category)).status).toBe(400);
+      expect((await update({ category })).status).toBe(400);
+    },
+  );
+});
+
 describe("validación de tipos y longitud", () => {
   const register = (data) =>
     request("POST", "/api/auth/register", {
