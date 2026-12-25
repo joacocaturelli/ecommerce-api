@@ -5,7 +5,9 @@ export const cookieOptions = {
   httpOnly: true,
   secure: env.NODE_ENV === "production",
   maxAge: 3_600_000, // 1 hora
-  sameSite: env.NODE_ENV === "production" ? "none" : "lax",
+  // La web llama a la API desde su mismo dominio (Netlify redirige /api),
+  // así que la cookie no necesita viajar en peticiones de otras webs
+  sameSite: "lax",
 };
 
 // Limitamos las peticiones a 100 por minuto
