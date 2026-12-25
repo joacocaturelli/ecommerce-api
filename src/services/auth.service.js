@@ -12,14 +12,15 @@ const createSession = ({ id, name, email, role }) => ({
 });
 
 // Registrar un nuevo usuario
-export const registerUser = async ({ password, email, name }) => {
+// role solo lo indica un ADMIN al crear usuarios desde el panel
+export const registerUser = async ({ password, email, name, role }) => {
   try {
     // Hasheamos la contraseña y la guardamos
     const hashedPassword = await bcrypt.hash(password, 10);
 
     // Creamos el usuario en la db con su mail, role y contraseña hasheada
     const result = await prisma.user.create({
-      data: { email, password: hashedPassword, name },
+      data: { email, password: hashedPassword, name, role },
     });
 
     const userData = {

@@ -261,7 +261,8 @@ router.put(
   "/:id",
   authMiddleware,
   requiredRole,
-  validate.obligatory(["role"]),
+  validate.necessaryOne(["name", "role"]),
+  validate.text({ name: 60 }),
   userControllers.updateUser,
 );
 
@@ -271,7 +272,9 @@ router.put(
  *   delete:
  *     summary: Eliminar un usuario (solo ADMIN)
  *     description: >
- *       Requiere rol ADMIN. Elimina el usuario de forma permanente.
+ *       Requiere rol ADMIN. Elimina el usuario de forma permanente, con sus carritos
+ *       y favoritos. No permite borrar la propia cuenta ni la cuenta demo (403),
+ *       ni usuarios con pedidos (409).
  *       Devuelve el objeto User completo que fue eliminado (sin `password`).
  *       Devuelve 404 si el usuario no existe.
  *     tags:
@@ -309,5 +312,51 @@ router.put(
  *         $ref: "#/components/responses/ServerError"
  */
 router.delete("/:id", authMiddleware, requiredRole, userControllers.deleteUser);
+
+/**
+ * @openapi
+ * /api/users:
+ *   post:
+ *     summary: Crear un usuario (solo ADMIN)
+ *     description: Crea la cuenta de otra persona. Si no se indica el rol, será USER.
+ *     tags:
+ *       - Users
+ *     security:
+ *       - cookieAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name, email, password]
+ *             properties:
+ *               name: { type: string, maxLength: 60 }
+ *               email: { type: string, maxLength: 254 }
+ *               password: { type: string, minLength: 8 }
+ *               role: { type: string, enum: [USER, ADMIN] }
+ *     responses:
+ *       201:
+ *         description: Usuario creado, sin su contraseña
+ *       400:
+ *         $ref: "#/components/responses/BadInputError"
+ *       401:
+ *         $ref: "#/components/responses/NoTokenError"
+ *       403:
+ *         $ref: "#/components/responses/UnauthorizedError"
+ *       409:
+ *         description: Ya existe una cuenta con ese email
+ *       500:
+ *         $ref: "#/components/responses/ServerError"
+ */
+router.post(
+  "/",
+  authMiddleware,
+  requiredRole,
+  validate.obligatory(["name", "email", "password"]),
+  validate.text({ name: 60, email: 254, password: 1000 }),
+  validate.newPassword("password"),
+  userControllers.createUser,
+);
 
 export default router;

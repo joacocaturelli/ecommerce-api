@@ -9,7 +9,7 @@ export const swaggerSpec = swaggerJSDoc({
       description:
         "API REST para un e-commerce. Autenticación mediante cookie HTTP-only (JWT). " +
         "Los endpoints protegidos requieren haber hecho login previamente. " +
-        "Los endpoints marcados como ADMIN requieren role='ADMIN' en el token.",
+        "Los endpoints marcados como ADMIN requieren que el usuario tenga role='ADMIN'.",
     },
     components: {
       securitySchemes: {
@@ -203,6 +203,77 @@ export const swaggerSpec = swaggerJSDoc({
         },
 
         // =====================
+        // ADMIN
+        // =====================
+        AdminCustomer: {
+          type: "object",
+          nullable: true,
+          properties: {
+            id: { type: "string" },
+            name: { type: "string", example: "Ana López" },
+            email: { type: "string", example: "ana@mail.com" },
+          },
+        },
+
+        AdminOrder: {
+          allOf: [
+            { $ref: "#/components/schemas/Order" },
+            {
+              type: "object",
+              properties: { user: { $ref: "#/components/schemas/AdminCustomer" } },
+            },
+          ],
+        },
+
+        AdminReview: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            rating: { type: "integer", minimum: 1, maximum: 5 },
+            comment: { type: "string" },
+            createdAt: { type: "string", format: "date-time" },
+            user: { $ref: "#/components/schemas/AdminCustomer" },
+            product: {
+              type: "object",
+              nullable: true,
+              properties: { id: { type: "string" }, name: { type: "string" } },
+            },
+          },
+        },
+
+        AdminSummary: {
+          type: "object",
+          properties: {
+            products: {
+              type: "object",
+              properties: { active: { type: "integer" }, inactive: { type: "integer" } },
+            },
+            users: { type: "integer" },
+            reviews: { type: "integer" },
+            orders: {
+              type: "object",
+              properties: {
+                PENDING: { type: "integer" },
+                PAID: { type: "integer" },
+                CANCELLED: { type: "integer" },
+              },
+            },
+            revenue: { type: "string", example: "1999.98" },
+            lowStock: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  id: { type: "string" },
+                  name: { type: "string" },
+                  stock: { type: "integer" },
+                },
+              },
+            },
+          },
+        },
+
+        // =====================
         // CHECKOUT
         // =====================
 
@@ -332,8 +403,9 @@ export const swaggerSpec = swaggerJSDoc({
         // =====================
         UserPut: {
           type: "object",
-          required: ["role"],
+          description: "Hay que enviar al menos uno",
           properties: {
+            name: { type: "string", maxLength: 60 },
             role: {
               type: "string",
               enum: ["USER", "ADMIN"],

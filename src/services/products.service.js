@@ -1,6 +1,8 @@
 import prisma from "../config/prismaClient.js";
 import CustomError from "../utils/errors.utils.js";
 import { uploadImage } from "./cloudinary.service.js";
+import { Review } from "../models/review.model.js";
+import { Wishlist } from "../models/wishlist.model.js";
 
 export const getProducts = async (productsIds, includeInactive = false) => {
   try {
@@ -107,6 +109,52 @@ export const updateProduct = async (id, data, file) => {
 
     if (error.code === "P2025") {
       throw new CustomError("notFound");
+    }
+
+    throw error;
+  }
+};
+
+// Borrado definitivo, con sus reseñas y favoritos. Solo para productos
+// desactivados que nadie ha comprado ni tiene en el carrito.
+export const removeProduct = async (id) => {
+  try {
+    const { content: product } = await getProductById(id);
+
+    if (product.isActive) {
+      throw new CustomError("conflict", "Desactiva el producto antes de borrarlo");
+    }
+
+    if (await prisma.orderItem.findFirst({ where: { productId: id } })) {
+      throw new CustomError("conflict", "Este producto está en algún pedido y no se puede borrar");
+    }
+
+    if (await prisma.cartItem.findFirst({ where: { productId: id } })) {
+      throw new CustomError("conflict", "Este producto está en el carrito de algún cliente");
+    }
+
+    const result = await prisma.product.delete({ where: { id } });
+
+    // Están en MongoDB. Si falla solo quedan datos sueltos que nadie puede ver
+    await Promise.all([
+      Review.deleteMany({ productId: id }),
+      Wishlist.deleteMany({ productId: id }),
+    ]).catch((error) => console.log("Error deleting product reviews:", error.message));
+
+    return {
+      ok: true,
+      content: result,
+    };
+  } catch (error) {
+    console.log("Error deleting product", error.message);
+
+    if (error.code === "P2025") {
+      throw new CustomError("notFound");
+    }
+
+    // Alguien lo añadió al carrito justo mientras se borraba
+    if (error.code === "P2003") {
+      throw new CustomError("conflict", "Este producto está en el carrito de algún cliente");
     }
 
     throw error;

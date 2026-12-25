@@ -41,7 +41,7 @@ export const createCheckoutSession = async ({ order, items, frontendUrl }) => {
 
 // Cierra una sesión de pago para que nadie pueda pagarla.
 // Si ya se ha pagado lanza un error para no cobrar dos veces.
-export const closeCheckoutSession = async (sessionId) => {
+export const closeCheckoutSession = async (sessionId, paidMessage) => {
   try {
     await stripe.checkout.sessions.expire(sessionId);
     return;
@@ -60,7 +60,7 @@ export const closeCheckoutSession = async (sessionId) => {
     }
 
     if (session.status === "complete") {
-      throw new CustomError("alreadyPaid");
+      throw new CustomError("alreadyPaid", paidMessage);
     }
 
     console.log("Error closing Stripe checkout session", error.message);
