@@ -352,7 +352,7 @@ export const swaggerSpec = swaggerJSDoc({
           content: {
             "application/json": {
               schema: { $ref: "#/components/schemas/ErrorResponse" },
-              example: { ok: false, error: "incorrect input data" },
+              example: { ok: false, error: "Los datos enviados no son válidos" },
             },
           },
         },
@@ -363,7 +363,7 @@ export const swaggerSpec = swaggerJSDoc({
           content: {
             "application/json": {
               schema: { $ref: "#/components/schemas/ErrorResponse" },
-              example: { ok: false, error: "missing input data" },
+              example: { ok: false, error: "Faltan datos obligatorios" },
             },
           },
         },
@@ -374,7 +374,7 @@ export const swaggerSpec = swaggerJSDoc({
           content: {
             "application/json": {
               schema: { $ref: "#/components/schemas/ErrorResponse" },
-              example: { ok: false, error: "incorrect credentials" },
+              example: { ok: false, error: "Email o contraseña incorrectos" },
             },
           },
         },
@@ -385,7 +385,7 @@ export const swaggerSpec = swaggerJSDoc({
           content: {
             "application/json": {
               schema: { $ref: "#/components/schemas/ErrorResponse" },
-              example: { ok: false, error: "invalid token or expired" },
+              example: { ok: false, error: "Inicia sesión para continuar" },
             },
           },
         },
@@ -396,7 +396,7 @@ export const swaggerSpec = swaggerJSDoc({
           content: {
             "application/json": {
               schema: { $ref: "#/components/schemas/ErrorResponse" },
-              example: { ok: false, error: "unauthorized" },
+              example: { ok: false, error: "No tienes permiso para hacer esto" },
             },
           },
         },
@@ -407,7 +407,7 @@ export const swaggerSpec = swaggerJSDoc({
           content: {
             "application/json": {
               schema: { $ref: "#/components/schemas/ErrorResponse" },
-              example: { ok: false, error: "resource not found" },
+              example: { ok: false, error: "No encontrado" },
             },
           },
         },
@@ -418,7 +418,7 @@ export const swaggerSpec = swaggerJSDoc({
           content: {
             "application/json": {
               schema: { $ref: "#/components/schemas/ErrorResponse" },
-              example: { ok: false, error: "resource already exists" },
+              example: { ok: false, error: "Ya existe" },
             },
           },
         },
@@ -443,7 +443,7 @@ export const swaggerSpec = swaggerJSDoc({
           content: {
             "application/json": {
               schema: { $ref: "#/components/schemas/ErrorResponse" },
-              example: { ok: false, error: "something went wrong" },
+              example: { ok: false, error: "Algo ha salido mal" },
             },
           },
         },
