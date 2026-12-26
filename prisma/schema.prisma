@@ -100,6 +100,7 @@ model Order {
   cart              Cart          @relation(fields: [cartId], references: [id])
   items             OrderItem[]
 
+  @@index([userId, createdAt])
   @@map("orders")
 }
 
@@ -120,5 +121,6 @@ model OrderItem {
   order         Order         @relation(fields: [orderId], references: [id])
   product       Product       @relation(fields: [productId], references: [id])
 
+  @@index([orderId])
   @@map("order_items")
 } 
