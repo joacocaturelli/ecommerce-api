@@ -1,8 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, jest, test } from "@jest/globals";
+import Stripe from "stripe";
 import { startDatabase } from "./helpers/database.js";
 import { createFakeStripe } from "./helpers/fakeStripe.js";
 
 const stripe = createFakeStripe();
+// La firma de los avisos se comprueba con la librería real
+const { webhooks } = new Stripe("sk_test_fake");
+stripe.webhooks = webhooks;
 jest.unstable_mockModule("../src/config/stripe.js", () => ({ default: stripe }));
 
 let database;
@@ -10,6 +14,7 @@ let prisma;
 let checkOut;
 let handleCheckoutSessionCompleted;
 let handleCheckoutSessionCancelled;
+let server;
 let user;
 let product;
 
@@ -20,9 +25,12 @@ beforeAll(async () => {
   ({ handleCheckoutSessionCompleted, handleCheckoutSessionCancelled } = await import(
     "../src/services/stripe.service.js"
   ));
+  const { default: app } = await import("../src/app.js");
+  server = app.listen(0);
 }, 60_000);
 
 afterAll(async () => {
+  server?.close();
   await prisma?.$disconnect();
   await database?.stop();
 });
@@ -260,5 +268,72 @@ describe("sesión caducada", () => {
       status: "PENDING",
       stripeSessionId: second.stripeSessionId,
     });
+  });
+});
+
+describe("aviso de Stripe", () => {
+  const sendEvent = async (type, session) => {
+    const payload = JSON.stringify({
+      id: "evt_test",
+      object: "event",
+      type,
+      data: { object: session },
+    });
+    const signature = webhooks.generateTestHeaderString({
+      payload,
+      secret: process.env.STRIPE_WEBHOOK_SECRET,
+    });
+
+    const { port } = server.address();
+    const response = await fetch(`http://127.0.0.1:${port}/api/stripe/webhook`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "stripe-signature": signature },
+      body: payload,
+    });
+    return response.status;
+  };
+
+  let errorLog;
+
+  beforeEach(() => {
+    errorLog = jest.spyOn(console, "error").mockImplementation(() => {});
+    errorLog.mockClear();
+  });
+
+  test("un pago válido da 200 y marca el pedido como pagado", async () => {
+    const order = await startCheckout();
+
+    expect(
+      await sendEvent("checkout.session.completed", stripe.pay(order.stripeSessionId)),
+    ).toBe(200);
+    expect((await getOrder(order.id)).status).toBe("PAID");
+  });
+
+  test.each(["checkout.session.completed", "checkout.session.expired"])(
+    "%s de un pedido que no existe da 200 y queda registrado",
+    async (type) => {
+      const session = { id: "cs_test_perdida", metadata: { orderId: "noexiste" } };
+
+      expect(await sendEvent(type, session)).toBe(200);
+      expect(errorLog.mock.calls.flat().join(" ")).toContain("cs_test_perdida");
+      expect(stripe.refunded).toHaveLength(0);
+    },
+  );
+
+  test("una sesión sin pedido da 200", async () => {
+    expect(
+      await sendEvent("checkout.session.completed", { id: "cs_test_ajena", metadata: {} }),
+    ).toBe(200);
+  });
+
+  test("un fallo temporal da error para que Stripe lo reintente", async () => {
+    const order = await startCheckout();
+    const session = stripe.pay(order.stripeSessionId);
+    await prisma.product.update({ where: { id: product.id }, data: { stock: 0 } });
+    stripe.failNext("refund");
+
+    expect(await sendEvent("checkout.session.completed", session)).toBe(500);
+    expect(await sendEvent("checkout.session.completed", session)).toBe(200);
+    expect(stripe.refunded).toEqual([session.payment_intent]);
   });
 });

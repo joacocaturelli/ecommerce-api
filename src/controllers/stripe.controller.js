@@ -42,6 +42,17 @@ export const stripeWebhook = async (req, res, next) => {
       },
     });
   } catch (error) {
+    // El pedido no existe o la sesión no es de la tienda: reintentar no lo
+    // arregla, y Stripe desactiva el webhook si acumula errores. Se registra
+    // con la sesión por si hay que devolver el pago a mano.
+    if (error instanceof CustomError) {
+      console.error(
+        `Evento de Stripe sin pedido: ${event.type}, sesión ${event.data.object.id}`,
+      );
+      return res.json({ ok: true, content: { type: event.type } });
+    }
+
+    // Un fallo temporal sí da error, para que Stripe lo reintente
     console.log("Error procesando evento de Stripe:", error.message);
     return next(error);
   }
