@@ -1,0 +1,15 @@
+{
+  "name": "load-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "compra": "node ejecutar.mjs compra",
+    "carrito": "node ejecutar.mjs carrito",
+    "limite": "node ejecutar.mjs limite",
+    "indices": "node comparar-indices.mjs"
+  },
+  "devDependencies": {
+    "embedded-postgres": "17.12.0-beta.19",
+    "mongodb-memory-server": "12.1.0"
+  }
+}

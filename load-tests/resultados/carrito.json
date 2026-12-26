@@ -1,0 +1,45 @@
+{
+  "fecha": "2026-12-26T19:15:56.265Z",
+  "usuarios": 50,
+  "metricas": {
+    "vus_max": {
+      "max": 10,
+      "value": 10,
+      "min": 10
+    },
+    "http_reqs": {
+      "count": 1101,
+      "rate": 141.83
+    },
+    "iterations": {
+      "count": 50,
+      "rate": 6.44
+    },
+    "http_req_duration{expected_response:true}": {
+      "avg": 687.8,
+      "min": 3.54,
+      "med": 491.7,
+      "max": 1531.99,
+      "p(90)": 1346.04,
+      "p(95)": 1397.38
+    },
+    "http_req_failed": {
+      "passes": 0,
+      "fails": 1101,
+      "rate": 0
+    },
+    "checks": {
+      "rate": 1,
+      "passes": 200,
+      "fails": 0
+    },
+    "http_req_duration": {
+      "min": 3.54,
+      "med": 491.7,
+      "max": 1531.99,
+      "p(90)": 1346.04,
+      "p(95)": 1397.38,
+      "avg": 687.8
+    }
+  }
+}
